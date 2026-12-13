@@ -281,22 +281,21 @@ function dailyCase(cat,day){const r=mulberry(hash32(day+'|'+cat)),l=DATA.filter(
  const auf=()=>['','U',"U'",'U2'][r()*4|0],a=auf(),b=cat==='f2l'?'':auf();
  return{d,scr:(a+' '+str(inv(parse(d.alg)))+' '+b).trim()}}
 const dayStr=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
-let defiCats=['f2l','oll','pll'],defiDone={};const defiShow={};
-try{const v=JSON.parse(localStorage.getItem('cube-defi-cats'));if(Array.isArray(v))defiCats=v.filter(c=>DEFICATS.includes(c))}catch(e){}
+let defiCat='oll',defiDone={};const defiShow={};
+try{const v=JSON.parse(localStorage.getItem('cube-defi-cats'));const c=Array.isArray(v)?v[0]:v;if(DEFICATS.includes(c))defiCat=c}catch(e){}
 try{defiDone=JSON.parse(localStorage.getItem('cube-defi-done'))||{}}catch(e){}
-const saveDefi=()=>{try{localStorage.setItem('cube-defi-cats',JSON.stringify(defiCats));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}};
-function defiStreak(){let n=0,t=new Date();if(!Object.keys(defiDone[dayStr(t)]||{}).length)t.setDate(t.getDate()-1);
- while(Object.keys(defiDone[dayStr(t)]||{}).length){n++;t.setDate(t.getDate()-1)}return n}
-function defi(){const day=dayStr(),dn=defiDone[day]||{},list=DEFICATS.filter(c=>defiCats.includes(c));
- const label=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),st=defiStreak();
- main.innerHTML=`<h2>Défi du jour</h2><p>${label}. Chaque jour, un cas tiré au sort dans les catégories que tu choisis. Le tirage est le même pour tout le monde et le même que dans le bot Discord (commande /defi). Applique le mélange sur un cube résolu, jaune en haut et vert devant, puis résous-le.</p>
- <div class="chips" role="group" aria-label="Catégories du défi">${DEFICATS.map(c=>`<button data-dc="${c}" aria-pressed="${defiCats.includes(c)}">${TABS.find(t=>t[0]===c)[1]}</button>`).join('')}</div>
- <p class="mut">${list.length?list.filter(c=>dn[c]).length+' / '+list.length+' réussis aujourd\'hui.':'Choisis au moins une catégorie.'}${st?` Série en cours : ${st} jour${st>1?'s':''}.`:''}</p>
- <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">${list.map(c=>{const{d,scr}=dailyCase(c,day),shown=defiShow[day+c];
-  return `<div class="panel center" style="margin:0"><b>${TABS.find(t=>t[0]===c)[1]}</b><div class="mut">Mélange</div><code>${scr}</code><div class="big">${draw(normalize(run(solved(),parse(scr))),d.view)}</div>${shown?`<p><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}<div class="row"><button data-ds="${c}">${shown?'Masquer':'Voir'} la solution</button><button data-dd="${c}" aria-pressed="${!!dn[c]}">${dn[c]?'Réussi':'Marquer réussi'}</button></div></div>`}).join('')}</div>`;
- main.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{const c=b.dataset.dc;defiCats=defiCats.includes(c)?defiCats.filter(x=>x!==c):[...defiCats,c];saveDefi();defi()});
- main.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const k=day+b.dataset.ds;defiShow[k]=!defiShow[k];defi()});
- main.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{const c=b.dataset.dd,m=defiDone[day]=defiDone[day]||{};if(m[c])delete m[c];else m[c]=1;if(!Object.keys(m).length)delete defiDone[day];saveDefi();defi()})}
+const saveDefi=()=>{try{localStorage.setItem('cube-defi-cats',JSON.stringify(defiCat));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}};
+function defiStreak(c){let n=0,t=new Date();if(!(defiDone[dayStr(t)]||{})[c])t.setDate(t.getDate()-1);
+ while((defiDone[dayStr(t)]||{})[c]){n++;t.setDate(t.getDate()-1)}return n}
+function defi(){const day=dayStr(),dn=defiDone[day]||{},c=defiCat,name=TABS.find(t=>t[0]===c)[1];
+ const label=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),st=defiStreak(c),{d,scr}=dailyCase(c,day),shown=defiShow[day+c];
+ main.innerHTML=`<h2>Défi du jour</h2><p>${label}. Choisis une catégorie : un cas est tiré au sort chaque jour. Le tirage est le même pour tout le monde et le même que dans le bot Discord (commande /defi). Chaque catégorie a sa propre série de jours réussis (le nombre entre parenthèses). Applique le mélange sur un cube résolu, jaune en haut et vert devant, puis résous-le.</p>
+ <div class="chips" role="group" aria-label="Catégorie du défi">${DEFICATS.map(k=>{const n=defiStreak(k);return `<button data-dc="${k}" aria-pressed="${k===c}">${TABS.find(t=>t[0]===k)[1]}${n?` (${n})`:''}</button>`}).join('')}</div>
+ <p class="mut">Série ${name} : ${st} jour${st>1?'s':''}.${dn[c]?' Défi du jour réussi.':''}</p>
+ <div class="panel center" style="max-width:420px"><b>${name}</b><div class="mut">Mélange</div><code>${scr}</code><div class="big">${draw(normalize(run(solved(),parse(scr))),d.view)}</div>${shown?`<p><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}<div class="row"><button data-ds="1">${shown?'Masquer':'Voir'} la solution</button><button data-dd="1" aria-pressed="${!!dn[c]}">${dn[c]?'Réussi':'Marquer réussi'}</button></div></div>`;
+ main.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{defiCat=b.dataset.dc;saveDefi();defi()});
+ main.querySelector('[data-ds]').onclick=()=>{defiShow[day+c]=!defiShow[day+c];defi()};
+ main.querySelector('[data-dd]').onclick=()=>{const m=defiDone[day]=defiDone[day]||{};if(m[c])delete m[c];else m[c]=1;if(!Object.keys(m).length)delete defiDone[day];saveDefi();defi()}}
 /* --- synchronisation avec le bot Discord (code à copier) --- */
 function encProg(){const st=DATA.map(d=>prog[pid(d)]||0),by=[];for(let i=0;i<st.length;i+=5){let v=0;for(let j=0;j<5;j++)v=v*3+(st[i+j]||0);by.push(v)}
  return 'AR1.'+st.length+'.'+btoa(String.fromCharCode(...by)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
