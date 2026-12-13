@@ -1,4 +1,8 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
 <title>Atelier Rubik's 3x3</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
@@ -128,7 +132,7 @@ const save=()=>{try{localStorage.setItem('cube-prog',JSON.stringify(prog))}catch
 const STN=['À apprendre','En cours','Maîtrisé'];
 /* --- pages --- */
 const main=document.getElementById('main'),dlg=document.getElementById('dlg');
-const TABS=[['accueil','Accueil'],['notation','Notation'],['debutant','Débutant'],['2look','2-Look'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['coll','COLL'],['ollcp','OLLCP'],['zbll','ZBLL'],['zbls','ZBLS'],['vls','VLS'],['cmll','CMLL (Roux)'],['entrainement','Entraînement'],['chrono','Chrono'],['synchro','Discord']];
+const TABS=[['accueil','Accueil'],['notation','Notation'],['debutant','Débutant'],['2look','2-Look'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['coll','COLL'],['ollcp','OLLCP'],['zbll','ZBLL'],['zbls','ZBLS'],['vls','VLS'],['cmll','CMLL (Roux)'],['entrainement','Entraînement'],['defi','Défi du jour'],['chrono','Chrono'],['synchro','Discord']];
 const count=c=>DATA.filter(d=>d.cat===c).length;
 const done=c=>DATA.filter(d=>d.cat===c&&prog[pid(d)]===2).length;
 const INTRO={'2look':["OLL et PLL en deux étapes","La version courte pour débuter la méthode CFOP : peu d'algorithmes, à apprendre avant les 57 OLL et 21 PLL."],
@@ -159,7 +163,7 @@ function pageList(cat){
  main.innerHTML=`<h2>${INTRO[cat][0]}</h2><p>${INTRO[cat][1]}</p><div class="tools"><input id="q" type="search" placeholder="Chercher un nom ou des mouvements" aria-label="Chercher" value=""><span class="mut">${done(cat)} / ${count(cat)} maîtrisés</span></div>${groupUI(cat)}${cat==='zbll'?`<div class="chips">${['T','U','L','H','Pi','S','AS'].map(s=>`<button data-z="${s}" aria-pressed="${s===zset}">${{S:'Sune',AS:'Antisune',Pi:'Pi'}[s]||s}</button>`).join('')}</div>`:''}<div id="list">${listing(cat)}</div>`;
  const gs=document.getElementById('gs');if(gs)gs.onchange=()=>{gsel[cat]=gs.value;query='';pageList(cat)};
  const q=document.getElementById('q');q.value=query;q.oninput=()=>{query=q.value;document.getElementById('list').innerHTML=listing(cat)}}
-function home_(){const D={notation:'Lire R, U, F, M, x, y',debutant:'Résoudre le cube couche par couche','2look':'16 algorithmes pour la dernière couche',f2l:'41 cas',oll:'57 cas',pll:'21 cas',zbll:'472 cas, plus les PLL',coll:'42 cas : coins, arêtes orientées',ollcp:'331 cas : OLL avec les coins placés',zbls:'305 cas : dernière paire et arêtes',vls:'509 cas : dernière paire et coins',cmll:'42 cas : coins de la méthode Roux',entrainement:'Mélange, chrono et solution',chrono:'Mélanges aléatoires et chronomètre',synchro:'Copier ta progression entre le site et le bot'};
+function home_(){const D={notation:'Lire R, U, F, M, x, y',debutant:'Résoudre le cube couche par couche','2look':'16 algorithmes pour la dernière couche',f2l:'41 cas',oll:'57 cas',pll:'21 cas',zbll:'472 cas, plus les PLL',coll:'42 cas : coins, arêtes orientées',ollcp:'331 cas : OLL avec les coins placés',zbls:'305 cas : dernière paire et arêtes',vls:'509 cas : dernière paire et coins',cmll:'42 cas : coins de la méthode Roux',entrainement:'Mélange, chrono et solution',defi:'Un cas du jour par catégorie, le même pour tous',chrono:'Mélanges aléatoires et chronomètre',synchro:'Copier ta progression entre le site et le bot'};
  main.innerHTML=`<h2>Par où commencer ?</h2><p>Suis les catégories dans l'ordre : notation, méthode débutant, 2-Look, F2L, puis PLL et OLL complets. COLL, OLLCP, ZBLL, ZBLS, VLS et CMLL (méthode Roux) sont des ensembles avancés. Chaque cas propose plusieurs algorithmes quand il en existe.</p><div class="grid">${TABS.slice(1).map(([k,n])=>`<a href="#${k}" style="color:inherit;text-decoration:none"><div class="panel" style="margin:0;height:100%"><b>${n}</b><div class="mut">${D[k]}</div>${count(k)?`<div class="mut">${done(k)} / ${count(k)} maîtrisés</div>`:''}</div></a>`).join('')}</div><p class="mut">Ta progression reste enregistrée dans ce navigateur. Les schémas supposent le jaune en haut et le vert devant.</p>`}
 const NOTA=[['R','face droite'],['L','face gauche'],['U','face du haut'],['D','face du bas'],['F','face avant'],['B','face arrière'],['r','deux couches à droite (aussi Rw)'],['f','deux couches devant'],['M','tranche du milieu, sens de L'],['E','tranche horizontale, sens de D'],['S','tranche debout, sens de F'],['x','tout le cube, sens de R'],['y','tout le cube, sens de U'],['z','tout le cube, sens de F']];
 function notation(){main.innerHTML=`<h2>La notation</h2><p>Une lettre seule est un quart de tour dans le sens des aiguilles d'une montre, en regardant la face concernée. Avec une apostrophe (R'), on tourne dans l'autre sens. Avec un 2 (R2), on fait un demi-tour. Touche une carte pour voir le mouvement.</p><div class="grid">${NOTA.map(([m,t])=>`<button class="case" data-n="${m}">${iso(run(solved(),parse(m)),'full')}<div><b>${m}</b>${t}</div></button>`).join('')}</div>`}
@@ -268,6 +272,30 @@ function solveDlg(i){const v=solves[i];if(!v)return;
  dlg.querySelector('#rm').onclick=()=>{solves.splice(i,1);saveS();dlg.close();chrono()};
  dlg.querySelector('#bx2').onclick=()=>dlg.close();dlg.showModal()}
 
+/* --- défi du jour : même tirage pour tout le monde, d'après la date --- */
+const DEFICATS=['2look','f2l','oll','pll','coll','ollcp','zbll','zbls','vls','cmll'];
+const hash32=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+const mulberry=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function dailyCase(cat,day){const r=mulberry(hash32(day+'|'+cat)),l=DATA.filter(d=>d.cat===cat),d=l[r()*l.length|0];
+ const auf=()=>['','U',"U'",'U2'][r()*4|0],a=auf(),b=cat==='f2l'?'':auf();
+ return{d,scr:(a+' '+str(inv(parse(d.alg)))+' '+b).trim()}}
+const dayStr=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+let defiCats=['f2l','oll','pll'],defiDone={};const defiShow={};
+try{const v=JSON.parse(localStorage.getItem('cube-defi-cats'));if(Array.isArray(v))defiCats=v.filter(c=>DEFICATS.includes(c))}catch(e){}
+try{defiDone=JSON.parse(localStorage.getItem('cube-defi-done'))||{}}catch(e){}
+const saveDefi=()=>{try{localStorage.setItem('cube-defi-cats',JSON.stringify(defiCats));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}};
+function defiStreak(){let n=0,t=new Date();if(!Object.keys(defiDone[dayStr(t)]||{}).length)t.setDate(t.getDate()-1);
+ while(Object.keys(defiDone[dayStr(t)]||{}).length){n++;t.setDate(t.getDate()-1)}return n}
+function defi(){const day=dayStr(),dn=defiDone[day]||{},list=DEFICATS.filter(c=>defiCats.includes(c));
+ const label=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),st=defiStreak();
+ main.innerHTML=`<h2>Défi du jour</h2><p>${label}. Chaque jour, un cas tiré au sort dans les catégories que tu choisis. Le tirage est le même pour tout le monde et le même que dans le bot Discord (commande /defi). Applique le mélange sur un cube résolu, jaune en haut et vert devant, puis résous-le.</p>
+ <div class="chips" role="group" aria-label="Catégories du défi">${DEFICATS.map(c=>`<button data-dc="${c}" aria-pressed="${defiCats.includes(c)}">${TABS.find(t=>t[0]===c)[1]}</button>`).join('')}</div>
+ <p class="mut">${list.length?list.filter(c=>dn[c]).length+' / '+list.length+' réussis aujourd\'hui.':'Choisis au moins une catégorie.'}${st?` Série en cours : ${st} jour${st>1?'s':''}.`:''}</p>
+ <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">${list.map(c=>{const{d,scr}=dailyCase(c,day),shown=defiShow[day+c];
+  return `<div class="panel center" style="margin:0"><b>${TABS.find(t=>t[0]===c)[1]}</b><div class="mut">Mélange</div><code>${scr}</code><div class="big">${draw(normalize(run(solved(),parse(scr))),d.view)}</div>${shown?`<p><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}<div class="row"><button data-ds="${c}">${shown?'Masquer':'Voir'} la solution</button><button data-dd="${c}" aria-pressed="${!!dn[c]}">${dn[c]?'Réussi':'Marquer réussi'}</button></div></div>`}).join('')}</div>`;
+ main.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{const c=b.dataset.dc;defiCats=defiCats.includes(c)?defiCats.filter(x=>x!==c):[...defiCats,c];saveDefi();defi()});
+ main.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const k=day+b.dataset.ds;defiShow[k]=!defiShow[k];defi()});
+ main.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{const c=b.dataset.dd,m=defiDone[day]=defiDone[day]||{};if(m[c])delete m[c];else m[c]=1;if(!Object.keys(m).length)delete defiDone[day];saveDefi();defi()})}
 /* --- synchronisation avec le bot Discord (code à copier) --- */
 function encProg(){const st=DATA.map(d=>prog[pid(d)]||0),by=[];for(let i=0;i<st.length;i+=5){let v=0;for(let j=0;j<5;j++)v=v*3+(st[i+j]||0);by.push(v)}
  return 'AR1.'+st.length+'.'+btoa(String.fromCharCode(...by)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
@@ -296,7 +324,7 @@ function synchro(){syncAsk=false;
 const cur=()=>TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
 function route(){const h=cur();resetChrono();if(T.on){clearInterval(tick);T.on=false}if(dlg.open)dlg.close();query='';
  document.getElementById('nav').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===h}">${n}</button>`).join('');
- if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
+ if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='defi')defi();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
 document.getElementById('nav').onclick=e=>{const k=e.target.dataset.t;if(k){location.hash=k}};
 main.onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.z){zset=b.dataset.z;query='';pageList('zbll')}
@@ -306,5 +334,3 @@ main.onclick=e=>{const b=e.target.closest('button');if(!b)return;
 document.getElementById('logo').innerHTML=['U','F','R','L','U','D','F','B','U'].map(f=>`<i style="background:${COL[f]}"></i>`).join('');
 addEventListener('hashchange',route);route();
 </script>
-
-</body></html>
