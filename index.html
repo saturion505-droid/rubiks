@@ -128,7 +128,7 @@ const draw=(c,view)=>ISOV.includes(view)?iso(c,view):topView(c,view);
 /* --- progression --- */
 let prog={};try{prog=JSON.parse(localStorage.getItem('cube-prog'))||{}}catch(e){}
 const pid=d=>d.cat+'|'+d.alg;
-const save=()=>{try{localStorage.setItem('cube-prog',JSON.stringify(prog))}catch(e){}};
+const save=()=>{try{localStorage.setItem('cube-prog',JSON.stringify(prog))}catch(e){}cloudDirty()};
 const STN=['À apprendre','En cours','Maîtrisé'];
 /* --- pages --- */
 const main=document.getElementById('main'),dlg=document.getElementById('dlg');
@@ -284,14 +284,23 @@ const dayStr=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart
 let defiCat='oll',defiDone={};const defiShow={};
 try{const v=JSON.parse(localStorage.getItem('cube-defi-cats'));const c=Array.isArray(v)?v[0]:v;if(DEFICATS.includes(c))defiCat=c}catch(e){}
 try{defiDone=JSON.parse(localStorage.getItem('cube-defi-done'))||{}}catch(e){}
-const saveDefi=()=>{try{localStorage.setItem('cube-defi-cats',JSON.stringify(defiCat));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}};
+let defiRef=null,defiSync=false;
+const saveLocal=()=>{try{localStorage.setItem('cube-defi-cats',JSON.stringify(defiCat));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}cloudDirty()};
+const saveDefi=()=>{saveLocal();if(defiRef){const old=dayStr(new Date(Date.now()-500*864e5));for(const k of Object.keys(defiDone))if(k<old)delete defiDone[k];defiRef.set({done:defiDone}).catch(()=>{defiSync=false})}};
+/* Séries liées au compte claude.ai : un document privé par personne, lu sur tous ses appareils. */
+(async()=>{try{if(!(window.claude&&claude.use))return;const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
+ const id=await user.id();if(!id)return;const ref=db.doc('data/users/'+id+'/defi');const sn=await ref.get();
+ const rem=(sn.exists&&sn.data().done)||{};for(const d in rem)for(const c in rem[d])(defiDone[d]=defiDone[d]||{})[c]=1;
+ defiRef=ref;defiSync=true;saveDefi();if(cur()==='defi')defi();
+ ref.onSnapshot(x=>{if(x.metadata.fromCache||x.metadata.hasPendingWrites||!x.exists)return;const r=x.data().done||{};
+  if(JSON.stringify(r)!==JSON.stringify(defiDone)){defiDone=r;saveLocal();if(cur()==='defi')defi()}},()=>{})}catch(e){}})();
 function defiStreak(c){let n=0,t=new Date();if(!(defiDone[dayStr(t)]||{})[c])t.setDate(t.getDate()-1);
  while((defiDone[dayStr(t)]||{})[c]){n++;t.setDate(t.getDate()-1)}return n}
 function defi(){const day=dayStr(),dn=defiDone[day]||{},c=defiCat,name=TABS.find(t=>t[0]===c)[1];
  const label=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),st=defiStreak(c),{d,scr}=dailyCase(c,day),shown=defiShow[day+c];
  main.innerHTML=`<h2>Défi du jour</h2><p>${label}. Choisis une catégorie : un cas est tiré au sort chaque jour. Le tirage est le même pour tout le monde et le même que dans le bot Discord (commande /defi). Chaque catégorie a sa propre série de jours réussis (le nombre entre parenthèses). Applique le mélange sur un cube résolu, jaune en haut et vert devant, puis résous-le.</p>
  <div class="chips" role="group" aria-label="Catégorie du défi">${DEFICATS.map(k=>{const n=defiStreak(k);return `<button data-dc="${k}" aria-pressed="${k===c}">${TABS.find(t=>t[0]===k)[1]}${n?` (${n})`:''}</button>`}).join('')}</div>
- <p class="mut">Série ${name} : ${st} jour${st>1?'s':''}.${dn[c]?' Défi du jour réussi.':''}</p>
+ <p class="mut">Série ${name} : ${st} jour${st>1?'s':''}.${dn[c]?' Défi du jour réussi.':''}</p><p class="mut" style="font-size:.85rem">${defiSync?'Séries synchronisées avec ton compte : elles te suivent sur tous tes appareils.':'Séries enregistrées sur cet appareil. Ouvre le site depuis ton compte claude.ai pour les retrouver partout.'}</p>
  <div class="panel center" style="max-width:420px"><b>${name}</b><div class="mut">Mélange</div><code>${scr}</code><div class="big">${draw(normalize(run(solved(),parse(scr))),d.view)}</div>${shown?`<p><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}<div class="row"><button data-ds="1">${shown?'Masquer':'Voir'} la solution</button><button data-dd="1" aria-pressed="${!!dn[c]}">${dn[c]?'Réussi':'Marquer réussi'}</button></div></div>`;
  main.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{defiCat=b.dataset.dc;saveDefi();defi()});
  main.querySelector('[data-ds]').onclick=()=>{defiShow[day+c]=!defiShow[day+c];defi()};
@@ -309,10 +318,15 @@ function decProg(code){const m=String(code).replace(/\s+/g,'').match(/^AR1\.(\d+
  return st.slice(0,DATA.length)}
 let syncAsk=false;
 function synchro(){syncAsk=false;
- main.innerHTML=`<h2>Lier avec Discord</h2><p>Ta progression est enregistrée dans ce navigateur, celle du bot dans un fichier à part. Un code te permet de copier l'une vers l'autre, dans les deux sens.</p>
+ main.innerHTML=`<h2>Synchronisation</h2><div class="panel"><b>Entre tes appareils (automatique)</b><p class="mut">Saisis la même clé sur chaque appareil : ta progression et les séries du défi du jour se mettent à jour toutes seules. La clé sert de mot de passe : garde-la secrète et note-la quelque part, sans elle les données en ligne sont perdues.</p><input id="cskey" type="text" autocomplete="off" spellcheck="false" aria-label="Clé de synchronisation" placeholder="Clé de 32 caractères ou plus" value="${csKey}" style="width:100%;box-sizing:border-box"><div class="row"><button id="csgen">Générer une clé</button><button id="cson" class="main">Activer</button><button id="csoff">Désactiver</button></div><div id="cs-status" role="status">${csKey?csMsg:'Désactivée.'}</div></div>
+ <h2>Lier avec Discord</h2><p>Ta progression est enregistrée dans ce navigateur, celle du bot dans un fichier à part. Un code te permet de copier l'une vers l'autre, dans les deux sens.</p>
  <div class="panel"><b>Du site vers le bot</b><p class="mut">Copie ce code, puis dans Discord tape <code>/synchro importer</code> et colle-le.</p><textarea id="mycode" readonly rows="3" aria-label="Mon code de synchronisation"></textarea><div class="row"><button id="cp" class="main">Copier mon code</button></div></div>
  <div class="panel"><b>Du bot vers le site</b><p class="mut">Dans Discord tape <code>/synchro exporter</code>, copie le code reçu et colle-le ici.</p><textarea id="incode" rows="3" placeholder="AR1.1836...." aria-label="Code reçu du bot"></textarea><div class="row"><button id="mg" class="main">Fusionner</button><button id="rp">Remplacer</button></div><div id="msg" role="status"></div><p class="mut">Fusionner garde le niveau le plus avancé de chaque cas. Remplacer efface la progression actuelle du site.</p></div>`;
  const $=i=>document.getElementById(i),mc=$('mycode');mc.value=encProg();
+ $('csgen').onclick=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);$('cskey').value=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')};
+ $('cson').onclick=()=>{const k=$('cskey').value.trim();if(k.length<32){csState='err';csMsg='La clé doit faire au moins 32 caractères. Utilise « Générer une clé ».';csRefresh();return}
+  if(k!==csKey){csKey=k;csT=0;csDirty=false}csStore();csSync()};
+ $('csoff').onclick=()=>{csKey='';csT=0;csDirty=false;csStore();$('cskey').value='';csState='ok';csMsg='Désactivée.';csRefresh()};
  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(mc.value);$('cp').textContent='Copié'}catch(e){mc.select();$('cp').textContent='Sélectionné : copie avec Ctrl+C'}};
  const say=(t,ok)=>{const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)';m.style.margin='8px 0'};
  const apply=mode=>{let st;try{st=decProg($('incode').value)}catch(e){say(e.message,false);return}
@@ -320,6 +334,27 @@ function synchro(){syncAsk=false;
   save();mc.value=encProg();say(ch?ch+' cas mis à jour.':'Rien à changer : la progression est déjà identique.',true)};
  $('mg').onclick=()=>{syncAsk=false;$('rp').textContent='Remplacer';apply('merge')};
  $('rp').onclick=()=>{if(!syncAsk){syncAsk=true;$('rp').textContent='Confirmer le remplacement';return}syncAsk=false;$('rp').textContent='Remplacer';apply('replace')}}
+/* --- synchronisation automatique par clé (Supabase) : progression + séries du défi --- */
+const SB={url:'https://cgmbscfbibckkajkamwh.supabase.co',key:'sb_publishable_YvRjUqb-55-nmJioEUQ1KA_T2t8_X6E'};
+let csKey='',csT=0,csDirty=false,csBusy=false,csTimer=null,csMsg='',csState='off';
+try{csKey=localStorage.getItem('cube-cs-key')||'';csT=+localStorage.getItem('cube-cs-t')||0;csDirty=localStorage.getItem('cube-cs-dirty')==='1'}catch(e){}
+const csStore=()=>{try{localStorage.setItem('cube-cs-key',csKey);localStorage.setItem('cube-cs-t',String(csT));localStorage.setItem('cube-cs-dirty',csDirty?'1':'0')}catch(e){}};
+async function csRpc(fn,body){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw new Error('erreur '+r.status);const t=await r.text();return t?JSON.parse(t):null}
+function cloudDirty(){if(!csKey)return;csDirty=true;csStore();clearTimeout(csTimer);csTimer=setTimeout(csSync,1500)}
+function csRefresh(){const e=document.getElementById('cs-status');if(e){e.textContent=csMsg;e.style.color=csState==='err'?'var(--bad)':'var(--ok)'}}
+function csMerge(r){for(const d in r.done||{})for(const c in r.done[d])(defiDone[d]=defiDone[d]||{})[c]=1;for(const k in r.prog||{})prog[k]=Math.max(prog[k]||0,r.prog[k])}
+async function csSync(){if(!csKey||csBusy)return;csBusy=true;csState='sync';csMsg='Synchronisation…';csRefresh();let push=false,adopted=false;
+ try{const r=await csRpc('get_sync',{k:csKey});push=csDirty;
+  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csT=r.t;adopted=true;
+   try{localStorage.setItem('cube-prog',JSON.stringify(prog));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}}
+  else if(!r)push=true;
+  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone}});csT=t}
+  csStore();csState='ok';csMsg='Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'}
+ catch(e){if(push)csDirty=true;csStore();csState='err';csMsg='Connexion impossible ('+e.message+'). Cette synchro marche dans le fichier HTML hébergé, pas dans la version publiée sur claude.ai.'}
+ csBusy=false;csRefresh();
+ if(adopted&&!dlg.open&&!T.on){const h=cur();if(h==='defi')defi();else if(INTRO[h])pageList(h);else if(h==='entrainement'&&T.d)train()}}
+if(csKey){csSync();document.addEventListener('visibilitychange',()=>{if(!document.hidden)csSync()});setInterval(()=>{if(!document.hidden)csSync()},60000)}
 /* --- navigation --- */
 const cur=()=>TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
 function route(){const h=cur();resetChrono();if(T.on){clearInterval(tick);T.on=false}if(dlg.open)dlg.close();query='';
