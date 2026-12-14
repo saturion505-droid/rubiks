@@ -297,13 +297,12 @@ const saveDefi=()=>{saveLocal();if(defiRef){const old=dayStr(new Date(Date.now()
 function defiStreak(c){let n=0,t=new Date();if(!(defiDone[dayStr(t)]||{})[c])t.setDate(t.getDate()-1);
  while((defiDone[dayStr(t)]||{})[c]){n++;t.setDate(t.getDate()-1)}return n}
 function defi(){const day=dayStr(),dn=defiDone[day]||{},c=defiCat,name=TABS.find(t=>t[0]===c)[1];
- const label=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),st=defiStreak(c),{d,scr}=dailyCase(c,day),shown=defiShow[day+c];
+ const label=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),st=defiStreak(c),{d,scr}=dailyCase(c,day);
  main.innerHTML=`<h2>Défi du jour</h2><p>${label}. Choisis une catégorie : un cas est tiré au sort chaque jour. Le tirage est le même pour tout le monde et le même que dans le bot Discord (commande /defi). Chaque catégorie a sa propre série de jours réussis (le nombre entre parenthèses). Applique le mélange sur un cube résolu, jaune en haut et vert devant, puis résous-le.</p>
  <div class="chips" role="group" aria-label="Catégorie du défi">${DEFICATS.map(k=>{const n=defiStreak(k);return `<button data-dc="${k}" aria-pressed="${k===c}">${TABS.find(t=>t[0]===k)[1]}${n?` (${n})`:''}</button>`}).join('')}</div>
  <p class="mut">Série ${name} : ${st} jour${st>1?'s':''}.${dn[c]?' Défi du jour réussi.':''}</p><p class="mut" style="font-size:.85rem">${defiSync?'Séries synchronisées avec ton compte : elles te suivent sur tous tes appareils.':'Séries enregistrées sur cet appareil. Ouvre le site depuis ton compte claude.ai pour les retrouver partout.'}</p>
- <div class="panel center" style="max-width:420px"><b>${name}</b><div class="mut">Mélange</div><code>${scr}</code><div class="big">${draw(normalize(run(solved(),parse(scr))),d.view)}</div>${shown?`<p><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}<div class="row"><button data-ds="1">${shown?'Masquer':'Voir'} la solution</button><button data-dd="1" aria-pressed="${!!dn[c]}">${dn[c]?'Réussi':'Marquer réussi'}</button></div></div>`;
+ <div class="panel center" style="max-width:420px"><b>${name}</b><div class="mut">Mélange</div><code>${scr}</code><div class="big">${draw(normalize(run(solved(),parse(scr))),d.view)}</div><div class="row"><button data-dd="1" aria-pressed="${!!dn[c]}">${dn[c]?'Réussi':'Marquer réussi'}</button></div></div>`;
  main.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{defiCat=b.dataset.dc;saveDefi();defi()});
- main.querySelector('[data-ds]').onclick=()=>{defiShow[day+c]=!defiShow[day+c];defi()};
  main.querySelector('[data-dd]').onclick=()=>{const m=defiDone[day]=defiDone[day]||{};if(m[c])delete m[c];else m[c]=1;if(!Object.keys(m).length)delete defiDone[day];saveDefi();defi()}}
 /* --- synchronisation avec le bot Discord (code à copier) --- */
 function encProg(){const st=DATA.map(d=>prog[pid(d)]||0),by=[];for(let i=0;i<st.length;i+=5){let v=0;for(let j=0;j<5;j++)v=v*3+(st[i+j]||0);by.push(v)}
