@@ -216,7 +216,9 @@ const NETF={U:[1,0,(r,k)=>[k-1,1,r-1]],L:[0,1,(r,k)=>[-1,1-r,k-1]],F:[1,1,(r,k)=
 function net(c){let o='';for(const f in NETF){const[fx,fy,fn]=NETF[f];for(let r=0;r<3;r++)for(let k=0;k<3;k++)o+=`<rect x="${fx*33+k*10+.5}" y="${fy*33+r*10+.5}" width="9" height="9" rx="1" style="fill:${COL[at(c,fn(r,k),f).f]};stroke:var(--plastic);stroke-width:.7"/>`}
  return `<svg viewBox="0 0 129 96" role="img" aria-label="Schéma du cube mélangé">${o}</svg>`}
 let solves=[];try{solves=JSON.parse(localStorage.getItem('cube-solves'))||[]}catch(e){}
-const saveS=()=>{try{localStorage.setItem('cube-solves',JSON.stringify(solves))}catch(e){}};
+let solvesDel=[],solvesCl=0;try{solvesDel=JSON.parse(localStorage.getItem('cube-solves-del'))||[];solvesCl=+localStorage.getItem('cube-solves-cl')||0}catch(e){}
+const persistS=()=>{try{localStorage.setItem('cube-solves',JSON.stringify(solves));localStorage.setItem('cube-solves-del',JSON.stringify(solvesDel));localStorage.setItem('cube-solves-cl',String(solvesCl))}catch(e){}};
+const saveS=()=>{persistS();cloudDirty()};
 let insp=false;try{insp=localStorage.getItem('cube-insp')==='1'}catch(e){}
 const C={scr:'',hist:[],hi:-1,phase:'idle',swallow:false,t0:0,i0:0,inspOn:false,pen:0,iv:0,to:0,clear:false};
 const eff=v=>v.pen<0?Infinity:v.t+(v.pen||0);
@@ -265,12 +267,12 @@ function chrono(){
  $('pv').onclick=()=>{if(C.hi>0){C.hi--;C.scr=C.hist[C.hi];chrono()}};
  $('ins').onchange=e=>{insp=e.target.checked;e.target.blur();try{localStorage.setItem('cube-insp',insp?'1':'0')}catch(x){}};
  tb.onpointerdown=e=>{e.preventDefault();chronoDown()};tb.onpointerup=e=>{e.preventDefault();chronoUp()};tb.onpointercancel=()=>{if(C.phase==='hold'){clearTimeout(C.to);C.phase='idle';paintT()}};
- const cl=$('cl');if(cl)cl.onclick=()=>{if(C.clear){solves=[];saveS();C.clear=false;chrono()}else{C.clear=true;cl.textContent='Confirmer : tout effacer'}};
+ const cl=$('cl');if(cl)cl.onclick=()=>{if(C.clear){solves=[];solvesCl=Date.now();saveS();C.clear=false;chrono()}else{C.clear=true;cl.textContent='Confirmer : tout effacer'}};
  main.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>solveDlg(+b.dataset.sv))}
 function solveDlg(i){const v=solves[i];if(!v)return;
- dlg.innerHTML=`<h2 style="margin:0">Résolution ${i+1} : ${fS(v)}</h2><p class="mut" style="margin:4px 0">${new Date(v.d).toLocaleString('fr-FR')}</p><div class="scr" style="font-size:.95rem">${v.scr}</div><div class="net">${net(run(solved(),parse(v.scr)))}</div><div class="row"><button data-p="0" aria-pressed="${!v.pen}">OK</button><button data-p="2" aria-pressed="${v.pen===2}">+2</button><button data-p="-1" aria-pressed="${v.pen===-1}">DNF</button></div><div class="row"><button id="rm">Supprimer</button><button id="bx2" class="main">Fermer</button></div>`;
- dlg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{v.pen=+b.dataset.p;saveS();dlg.close();chrono()});
- dlg.querySelector('#rm').onclick=()=>{solves.splice(i,1);saveS();dlg.close();chrono()};
+ dlg.innerHTML=`<h2 style="margin:0">Résolution ${i+1} : ${fS(v)}</h2><p class="mut" style="margin:4px 0">${new Date(v.d).toLocaleString('fr-FR')}</p><div class="scr" style="font-size:.95rem">${v.scr||'Mélange non synchronisé (trop ancien)'}</div>${v.scr?`<div class="net">${net(run(solved(),parse(v.scr)))}</div>`:''}<div class="row"><button data-p="0" aria-pressed="${!v.pen}">OK</button><button data-p="2" aria-pressed="${v.pen===2}">+2</button><button data-p="-1" aria-pressed="${v.pen===-1}">DNF</button></div><div class="row"><button id="rm">Supprimer</button><button id="bx2" class="main">Fermer</button></div>`;
+ dlg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{v.pen=+b.dataset.p;v.m=Date.now();saveS();dlg.close();chrono()});
+ dlg.querySelector('#rm').onclick=()=>{solvesDel.push(v.d);solves.splice(i,1);saveS();dlg.close();chrono()};
  dlg.querySelector('#bx2').onclick=()=>dlg.close();dlg.showModal()}
 
 /* --- défi du jour : même tirage pour tout le monde, d'après la date --- */
@@ -317,7 +319,7 @@ function decProg(code){const m=String(code).replace(/\s+/g,'').match(/^AR1\.(\d+
  return st.slice(0,DATA.length)}
 let syncAsk=false;
 function synchro(){syncAsk=false;
- main.innerHTML=`<h2>Synchronisation</h2><div class="panel"><b>Entre tes appareils (automatique)</b><p class="mut">Saisis la même clé sur chaque appareil : ta progression et les séries du défi du jour se mettent à jour toutes seules. La clé sert de mot de passe : garde-la secrète et note-la quelque part, sans elle les données en ligne sont perdues.</p><input id="cskey" type="text" autocomplete="off" spellcheck="false" aria-label="Clé de synchronisation" placeholder="Clé de 32 caractères ou plus" value="${csKey}" style="width:100%;box-sizing:border-box"><div class="row"><button id="csgen">Générer une clé</button><button id="cson" class="main">Activer</button><button id="csoff">Désactiver</button></div><div id="cs-status" role="status">${csKey?csMsg:'Désactivée.'}</div></div>
+ main.innerHTML=`<h2>Synchronisation</h2><div class="panel"><b>Entre tes appareils (automatique)</b><p class="mut">Saisis la même clé sur chaque appareil : ta progression, les séries du défi du jour et les temps du chrono se mettent à jour toutes seules. La clé sert de mot de passe : garde-la secrète et note-la quelque part, sans elle les données en ligne sont perdues.</p><input id="cskey" type="text" autocomplete="off" spellcheck="false" aria-label="Clé de synchronisation" placeholder="Clé de 32 caractères ou plus" value="${csKey}" style="width:100%;box-sizing:border-box"><div class="row"><button id="csgen">Générer une clé</button><button id="cson" class="main">Activer</button><button id="csoff">Désactiver</button></div><div id="cs-status" role="status">${csKey?csMsg:'Désactivée.'}</div></div>
  <h2>Lier avec Discord</h2><p>Ta progression est enregistrée dans ce navigateur, celle du bot dans un fichier à part. Un code te permet de copier l'une vers l'autre, dans les deux sens.</p>
  <div class="panel"><b>Du site vers le bot</b><p class="mut">Copie ce code, puis dans Discord tape <code>/synchro importer</code> et colle-le.</p><textarea id="mycode" readonly rows="3" aria-label="Mon code de synchronisation"></textarea><div class="row"><button id="cp" class="main">Copier mon code</button></div></div>
  <div class="panel"><b>Du bot vers le site</b><p class="mut">Dans Discord tape <code>/synchro exporter</code>, copie le code reçu et colle-le ici.</p><textarea id="incode" rows="3" placeholder="AR1.1836...." aria-label="Code reçu du bot"></textarea><div class="row"><button id="mg" class="main">Fusionner</button><button id="rp">Remplacer</button></div><div id="msg" role="status"></div><p class="mut">Fusionner garde le niveau le plus avancé de chaque cas. Remplacer efface la progression actuelle du site.</p></div>`;
@@ -342,17 +344,21 @@ async function csRpc(fn,body){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{met
  if(!r.ok)throw new Error('erreur '+r.status);const t=await r.text();return t?JSON.parse(t):null}
 function cloudDirty(){if(!csKey)return;csDirty=true;csStore();clearTimeout(csTimer);csTimer=setTimeout(csSync,1500)}
 function csRefresh(){const e=document.getElementById('cs-status');if(e){e.textContent=csMsg;e.style.color=csState==='err'?'var(--bad)':'var(--ok)'}}
+function csSolves(r){const del=new Set([...solvesDel,...(r.sd||[])]);solvesCl=Math.max(solvesCl,r.sc||0);solvesDel=[...del].filter(d=>d>Date.now()-15552e6);
+ const m=new Map(),put=v=>{const o=m.get(v.d);if(!o)m.set(v.d,v);else{const w=(v.m||0)>(o.m||0)?v:o;w.scr=w.scr||o.scr||v.scr;m.set(v.d,w)}};
+ solves.forEach(put);(r.sv||[]).forEach(a=>{const v={t:a[0],pen:a[1],d:a[2]};if(a[3])v.scr=a[3];if(a[4])v.m=a[4];put(v)});
+ solves=[...m.values()].filter(v=>v.d>solvesCl&&!del.has(v.d)).sort((a,b)=>a.d-b.d);persistS()}
 function csMerge(r){for(const d in r.done||{})for(const c in r.done[d])(defiDone[d]=defiDone[d]||{})[c]=1;for(const k in r.prog||{})prog[k]=Math.max(prog[k]||0,r.prog[k])}
 async function csSync(){if(!csKey||csBusy)return;csBusy=true;csState='sync';csMsg='Synchronisation…';csRefresh();let push=false,adopted=false;
  try{const r=await csRpc('get_sync',{k:csKey});push=csDirty;
-  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csT=r.t;adopted=true;
+  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);csSolves(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csSolves(r);csT=r.t;adopted=true;
    try{localStorage.setItem('cube-prog',JSON.stringify(prog));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}}
   else if(!r)push=true;
-  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone}});csT=t}
+  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0]),sd:solvesDel,sc:solvesCl}});csT=t}
   csStore();csState='ok';csMsg='Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'}
  catch(e){if(push)csDirty=true;csStore();csState='err';csMsg='Connexion impossible ('+e.message+'). Cette synchro marche dans le fichier HTML hébergé, pas dans la version publiée sur claude.ai.'}
  csBusy=false;csRefresh();
- if(adopted&&!dlg.open&&!T.on){const h=cur();if(h==='defi')defi();else if(INTRO[h])pageList(h);else if(h==='entrainement'&&T.d)train()}}
+ if(adopted&&!dlg.open&&!T.on){const h=cur();if(h==='defi')defi();else if(INTRO[h])pageList(h);else if(h==='entrainement'&&T.d)train();else if(h==='chrono'&&C.phase==='idle')chrono()}}
 if(csKey){csSync();document.addEventListener('visibilitychange',()=>{if(!document.hidden)csSync()});setInterval(()=>{if(!document.hidden)csSync()},60000)}
 /* --- navigation --- */
 const cur=()=>TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
