@@ -190,10 +190,14 @@ dlg.addEventListener('close',()=>{const h=cur();if(INTRO[h]){const y=scrollY;pag
 /* --- entraînement --- */
 const T={cat:'pll',sub:'all',mode:'all',pick:null,d:null,scr:'',show:false,t0:0,on:false,last:null,times:[],sk:{},auto:null,log:[]};
 try{T.log=JSON.parse(localStorage.getItem('cube-tlog'))||[]}catch(e){}
-const saveLog=()=>{try{localStorage.setItem('cube-tlog',JSON.stringify(T.log.slice(-200)))}catch(e){}};
+let tlDel=[],tlCl=0;try{tlDel=JSON.parse(localStorage.getItem('cube-tlog-del'))||[];tlCl=+localStorage.getItem('cube-tlog-cl')||0}catch(e){}
+T.log.forEach((e,i)=>{if(!e.d)e.d=Date.now()-(T.log.length-i)*1000-Math.random()});
+const persistLog=()=>{try{localStorage.setItem('cube-tlog',JSON.stringify(T.log.slice(-200)));localStorage.setItem('cube-tlog-del',JSON.stringify(tlDel));localStorage.setItem('cube-tlog-cl',String(tlCl))}catch(e){}};
+const saveLog=()=>{persistLog();cloudDirty()};
 const tt=()=>T.times.map(e=>e.t);
-function logHtml(){const l=T.log;if(!l.length)return '';const sel=T.d?pid(T.d):'';
- return `<div class="panel"><b>Tes essais</b> <span class="mut">(${l.length}, les plus récents en premier)</span><div style="display:grid;gap:6px;margin-top:8px">${l.slice(-50).map((e,i)=>({e,i:l.length-Math.min(50,l.length)+i})).reverse().map(({e,i})=>`<div class="row" style="justify-content:space-between;margin:0"><span><b>${fmt(e.t)}</b> <span class="mut">${e.name}</span></span><button data-tl="${i}" aria-label="Supprimer l'essai ${fmt(e.t)} de ${e.name}">Supprimer</button></div>`).join('')}</div><div class="row"><button id="tlc">Tout supprimer</button></div></div>`}
+function logHtml(){const l=T.log;if(!l.length)return '';
+ const sorted=[...l].sort((x,y)=>x.t-y.t||x.d-y.d);
+ return `<div class="panel"><b>Tes essais</b> <span class="mut">(${l.length}, du meilleur au pire temps)</span><div style="display:grid;gap:6px;margin-top:8px;max-height:420px;overflow-y:auto">${sorted.map((e,r)=>`<div class="row" style="justify-content:space-between;margin:0"><span><span class="mut">${r+1}.</span> <b>${fmt(e.t)}</b> <span class="mut">${e.name}</span></span><button data-tl="${e.d}" aria-label="Supprimer l'essai ${fmt(e.t)} de ${e.name}">Supprimer</button></div>`).join('')}</div><div class="row"><button id="tlc">Tout supprimer</button></div></div>`}
 let tick;
 function pool(){return DATA.filter(d=>d.cat===T.cat&&(T.sub==='all'||d.group===T.sub)&&(T.mode==='all'||(prog[pid(d)]||0)===+T.mode))}
 function next(){const p=pool();T.show=false;T.last=null;T.auto=null;if(!p.length){T.d=null;T.times=[];return}
@@ -213,15 +217,15 @@ function train(){const groups=[...new Set(DATA.filter(d=>d.cat===T.cat).map(d=>d
  $('sc').onchange=e=>{T.cat=e.target.value;T.sub='all';T.pick=null;T.times=[];next();train()};
  {const g=goalOf(T.cat);$('ga').onchange=e=>{g.on=e.target.checked;T.sk={};saveG();train()};$('gt').onchange=e=>{g.sec=Math.max(.5,+e.target.value||g.sec);T.sk={};saveG();train()};$('gn').onchange=e=>{g.n=+e.target.value;T.sk={};saveG();train()}}
  const un=document.getElementById('undo');if(un)un.onclick=()=>{prog[pid(d)]=T.auto.prev;save();T.auto=null;T.sk[pid(d)]=0;train()};
- main.querySelectorAll('[data-tl]').forEach(b=>b.onclick=()=>{const en=T.log[+b.dataset.tl];if(!en)return;T.log.splice(+b.dataset.tl,1);const j=T.times.indexOf(en);if(j>=0)T.times.splice(j,1);const g=goalOf(T.cat);if(en.t<g.sec&&T.sk[en.k])T.sk[en.k]--;saveLog();train()});
- const tc=document.getElementById('tlc');if(tc)tc.onclick=()=>{T.log=[];T.times=[];T.sk={};saveLog();train()};
+ main.querySelectorAll('[data-tl]').forEach(b=>b.onclick=()=>{const en=T.log.find(x=>String(x.d)===b.dataset.tl);if(!en)return;T.log=T.log.filter(x=>x!==en);tlDel.push(en.d);T.times=T.times.filter(x=>x!==en);const g=goalOf(T.cat);if(en.t<g.sec&&T.sk[en.k])T.sk[en.k]--;saveLog();train()});
+ const tc=document.getElementById('tlc');if(tc)tc.onclick=()=>{T.log=[];tlCl=Date.now();T.times=[];T.sk={};saveLog();train()};
  $('sg').onchange=e=>{T.sub=e.target.value;T.pick=null;next();train()};
  $('sm').onchange=e=>{T.mode=e.target.value;T.pick=null;next();train()};
  main.querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{stop();prog[pid(d)]=+b.dataset.ts;save();train()});
  $('sk').onchange=e=>{stop();T.pick=e.target.value===''?null:+e.target.value;next();train()};
  if(d){$('sh').onclick=()=>{stop();T.show=!T.show;train()};$('nx').onclick=()=>{stop();next();train()};$('tm').onpointerdown=toggle}}
 function toggle(){const el=document.getElementById('tm');if(!el)return;if(T.on){stop();train()}else{T.on=true;T.t0=performance.now();tick=setInterval(()=>el.textContent=fmt((performance.now()-T.t0)/1000),30)}}
-function stop(){if(!T.on)return;clearInterval(tick);T.on=false;T.last=(performance.now()-T.t0)/1000;const en={t:T.last,name:T.d?T.d.name:'',k:T.d?pid(T.d):''};T.times.push(en);T.log.push(en);saveLog();goalCheck()}
+function stop(){if(!T.on)return;clearInterval(tick);T.on=false;T.last=(performance.now()-T.t0)/1000;const en={t:T.last,name:T.d?T.d.name:'',k:T.d?pid(T.d):'',d:Date.now()+Math.random()};T.times.push(en);T.log.push(en);saveLog();goalCheck()}
 addEventListener('keydown',e=>{if(e.code==='Space'&&cur()==='entrainement'&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)toggle()}});
 
 /* --- chrono façon csTimer --- */
@@ -363,13 +367,16 @@ function csSolves(r){const del=new Set([...solvesDel,...(r.sd||[])]);solvesCl=Ma
  const m=new Map(),put=v=>{const o=m.get(v.d);if(!o)m.set(v.d,v);else{const w=(v.m||0)>(o.m||0)?v:o;w.scr=w.scr||o.scr||v.scr;m.set(v.d,w)}};
  solves.forEach(put);(r.sv||[]).forEach(a=>{const v={t:a[0],pen:a[1],d:a[2]};if(a[3])v.scr=a[3];if(a[4])v.m=a[4];put(v)});
  solves=[...m.values()].filter(v=>v.d>solvesCl&&!del.has(v.d)).sort((a,b)=>a.d-b.d);persistS()}
+function csLog(r){const del=new Set([...tlDel,...(r.td||[])]);tlCl=Math.max(tlCl,r.tc||0);tlDel=[...del].filter(d=>d>Date.now()-15552e6);
+ const m=new Map();T.log.forEach(e=>m.set(e.d,e));(r.tl||[]).forEach(a=>{if(!m.has(a[0]))m.set(a[0],{d:a[0],t:a[1],name:a[2],k:a[3]})});
+ T.log=[...m.values()].filter(e=>e.d>tlCl&&!del.has(e.d)).sort((x,y)=>x.d-y.d).slice(-200);T.times=T.times.filter(e=>T.log.includes(e));persistLog()}
 function csMerge(r){for(const d in r.done||{})for(const c in r.done[d])(defiDone[d]=defiDone[d]||{})[c]=1;for(const k in r.prog||{})prog[k]=Math.max(prog[k]||0,r.prog[k])}
 async function csSync(){if(!csKey||csBusy)return;csBusy=true;csState='sync';csMsg='Synchronisation…';csRefresh();let push=false,adopted=false;
  try{const r=await csRpc('get_sync',{k:csKey});push=csDirty;
-  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);csSolves(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csSolves(r);csT=r.t;adopted=true;
+  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);csSolves(r);csLog(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csSolves(r);csLog(r);csT=r.t;adopted=true;
    try{localStorage.setItem('cube-prog',JSON.stringify(prog));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}}
   else if(!r)push=true;
-  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0]),sd:solvesDel,sc:solvesCl}});csT=t}
+  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0]),sd:solvesDel,sc:solvesCl,tl:T.log.map(e=>[e.d,e.t,e.name,e.k]),td:tlDel,tc:tlCl}});csT=t}
   csStore();csState='ok';csMsg='Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'}
  catch(e){if(push)csDirty=true;csStore();csState='err';csMsg='Connexion impossible ('+e.message+'). Cette synchro marche dans le fichier HTML hébergé, pas dans la version publiée sur claude.ai.'}
  csBusy=false;csRefresh();
