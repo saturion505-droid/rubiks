@@ -48,6 +48,7 @@ dialog svg,.big svg{display:block;width:220px;max-width:100%;margin:8px auto}
 .tbig{font:500 5rem/1.1 "JetBrains Mono",monospace;font-variant-numeric:tabular-nums;text-align:center;padding:38px 8px;border-radius:12px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;border:1px solid var(--line);background:var(--card)}
 @media (max-width:520px){.tbig{font-size:3.4rem}}
 .tbig.hold{color:var(--bad)}.tbig.ready{color:var(--ok)}.tbig.insp{color:var(--wip)}
+.stt{border-collapse:collapse;width:100%;font-size:.92rem}.stt th,.stt td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.stt th{color:var(--mut);font-weight:600}.lnk{background:none;border:0;padding:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit;min-height:0}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats div{background:var(--bg);border-radius:8px;padding:8px 10px}
 .stats b{display:block;font:500 1.1rem "JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
 .sv{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto}
@@ -130,9 +131,27 @@ let prog={};try{prog=JSON.parse(localStorage.getItem('cube-prog'))||{}}catch(e){
 const pid=d=>d.cat+'|'+d.alg;
 const save=()=>{try{localStorage.setItem('cube-prog',JSON.stringify(prog))}catch(e){}cloudDirty()};
 const STN=['À apprendre','En cours','Maîtrisé'];
+/* --- données personnelles : algos perso, notes et favoris, planning de révision (la modification la plus récente gagne à la synchro) --- */
+const LS=(k,def)=>{try{return JSON.parse(localStorage.getItem(k))||def}catch(e){return def}};
+let custom=LS('cube-custom',{}),notes=LS('cube-notes',{}),rev=LS('cube-rev',{});
+const persistPers=()=>{try{localStorage.setItem('cube-custom',JSON.stringify(custom));localStorage.setItem('cube-notes',JSON.stringify(notes));localStorage.setItem('cube-rev',JSON.stringify(rev))}catch(e){}};
+const persSave=()=>{persistPers();cloudDirty()};
+DATA.forEach(d=>d.base=d.algs.slice());
+const PIDMAP=new Map(DATA.map(d=>[pid(d),d]));
+function applyCustom(){DATA.forEach(d=>{const c=custom[pid(d)],m=c&&c[0];d.mine=m||'';d.algs=m?[m,...d.base]:d.base.slice()})}
+applyCustom();
+const isFav=d=>!!(notes[pid(d)]&&notes[pid(d)][1]),noteOf=d=>(notes[pid(d)]||['',0])[0];
+const setNote=(d,text,fav)=>{notes[pid(d)]=[text,fav?1:0,Date.now()];persSave()};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const TOK=/^[URFLDBMrludfbxyzSE][2']?$/;
+/* vérifie qu'un algo perso résout le même cas que l'original (à un tour de U près) */
+function checkAlg(d,alg){const ms=parse(alg);if(!ms.length||!ms.every(m=>TOK.test(m.join(''))))return{ok:false,bad:true};
+ const start=caseOf(d.alg),S=solved(),ref=normalize(run(start,parse(d.alg))),need=ST.map((_,k)=>ref[k].f===S[k].f);
+ for(const a of['','U',"U'",'U2'])for(const b of['','U',"U'",'U2']){const r=normalize(run(run(run(start,parse(a)),ms),parse(b)));if(need.every((x,k)=>!x||r[k].f===S[k].f))return{ok:true}}
+ return{ok:false}}
 /* --- pages --- */
 const main=document.getElementById('main'),dlg=document.getElementById('dlg');
-const TABS=[['accueil','Accueil'],['notation','Notation'],['debutant','Débutant'],['2look','2-Look'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['coll','COLL'],['ollcp','OLLCP'],['zbll','ZBLL'],['zbls','ZBLS'],['vls','VLS'],['cmll','CMLL (Roux)'],['entrainement','Entraînement'],['defi','Défi du jour'],['chrono','Chrono'],['synchro','Discord']];
+const TABS=[['accueil','Accueil'],['notation','Notation'],['debutant','Débutant'],['2look','2-Look'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['coll','COLL'],['ollcp','OLLCP'],['zbll','ZBLL'],['zbls','ZBLS'],['vls','VLS'],['cmll','CMLL (Roux)'],['entrainement','Entraînement'],['stats','Statistiques'],['quiz','Quiz'],['defi','Défi du jour'],['chrono','Chrono'],['synchro','Discord']];
 const count=c=>DATA.filter(d=>d.cat===c).length;
 const done=c=>DATA.filter(d=>d.cat===c&&prog[pid(d)]===2).length;
 const INTRO={'2look':["OLL et PLL en deux étapes","La version courte pour débuter la méthode CFOP : peu d'algorithmes, à apprendre avant les 57 OLL et 21 PLL."],
@@ -145,25 +164,27 @@ zbls:["ZBLS : finir la dernière paire et orienter les arêtes","305 cas : le de
 vls:["VLS : finir la dernière paire et orienter les coins","509 cas : le dernier couple est inséré en même temps que l'orientation des coins, avec des arêtes déjà orientées. Les listes publiées parlent souvent de 432 cas. Mon décompte de toutes les situations distinctes (à une rotation de U près) en donne 509, et je n'ai pas pu retrouver la définition exacte du chiffre de 432. Algorithmes calculés et vérifiés."],
 cmll:["CMLL : coins de la méthode Roux","42 cas : les deux blocs 1x2x3 sont faits et on place les quatre coins de la dernière couche. Les arêtes ne comptent pas. Les algorithmes en tête de liste viennent d'une liste de la communauté, les autres sont calculés."],
 zbll:["ZBLL : finir la dernière couche en un algorithme","472 cas, quand les arêtes du haut sont déjà orientées (croix jaune). Avec les 21 PLL on obtient les 493 cas. Choisis une famille selon la forme des coins jaunes. Ces algorithmes ont été calculés par ordinateur : ils sont courts et vérifiés, mais pas toujours les plus agréables à exécuter. La numérotation est propre à ce site."]};
-let zset='T',query='';
+let zset='T',query='',favOnly=false;
 const gsel={},GSEL=['zbls','vls','ollcp'];
 const groupsOf=c=>[...new Set(DATA.filter(d=>d.cat===c).map(d=>d.group))];
 function groupUI(cat){if(!GSEL.includes(cat))return '';const gs=groupsOf(cat),v=gsel[cat]===undefined?gs[0]:gsel[cat];
  if(cat==='ollcp')return `<div class="tools"><label>Groupe <select id="gs" aria-label="Groupe">${gs.map(g=>`<option${g===v?' selected':''}>${g}</option>`).join('')}<option value="*"${v==='*'?' selected':''}>Tous les groupes (331 cas)</option></select></label></div>`;
  return `<div class="chips">${gs.map((g,i)=>`<button data-g="${i}" aria-pressed="${g===v}">${g} (${DATA.filter(d=>d.cat===cat&&d.group===g).length})</button>`).join('')}<button data-g="*" aria-pressed="${v==='*'}">Tous</button></div>`}
-function card(d){const s=prog[pid(d)]||0;return `<button class="case" data-i="${d.i}">${draw(caseOf(d.alg),d.view)}<div><b>${d.name}</b><code>${d.alg}</code>${d.algs.length>1?`<span class="mut" style="font-size:.78rem">${d.algs.length} algorithmes</span>`:''}${s?`<div class="st${s}">${STN[s]}</div>`:''}</div></button>`}
+function card(d){const s=prog[pid(d)]||0;return `<button class="case" data-i="${d.i}">${draw(caseOf(d.alg),d.view)}<div><b>${isFav(d)?'★ ':''}${d.name}${noteOf(d)?' ✎':''}</b><code>${d.algs[0]}</code>${d.algs.length>1?`<span class="mut" style="font-size:.78rem">${d.algs.length} algorithmes</span>`:''}${s?`<div class="st${s}">${STN[s]}</div>`:''}</div></button>`}
 function listing(cat){
  let l=DATA.filter(d=>d.cat===cat);const q=query.trim().toLowerCase();
- if(q)l=l.filter(d=>(d.name+' '+d.group+' '+d.algs.join(' ')).toLowerCase().includes(q));
+ if(favOnly)l=l.filter(isFav);
+ if(q)l=l.filter(d=>(d.name+' '+d.group+' '+d.algs.join(' ')+' '+noteOf(d)).toLowerCase().includes(q));
  else if(cat==='zbll')l=l.filter(d=>d.group===zset);
  else if(GSEL.includes(cat)){const v=gsel[cat]===undefined?groupsOf(cat)[0]:gsel[cat];if(v!=='*')l=l.filter(d=>d.group===v)}
  const g={};l.forEach(d=>{const t=cat==='zbll'?d.group+', sous-groupe '+(+d.name.split(' ')[1].split('.')[0]):d.group;(g[t]=g[t]||[]).push(d)});
  return Object.entries(g).map(([t,a])=>`<h3>${t} <span class="mut">(${a.length})</span></h3><div class="grid">${a.map(card).join('')}</div>`).join('')||'<p>Aucun cas ne correspond. Essaie un nom comme « T-perm » ou « OLL 27 ».</p>'}
 function pageList(cat){
- main.innerHTML=`<h2>${INTRO[cat][0]}</h2><p>${INTRO[cat][1]}</p><div class="tools"><input id="q" type="search" placeholder="Chercher un nom ou des mouvements" aria-label="Chercher" value=""><span class="mut">${done(cat)} / ${count(cat)} maîtrisés</span></div>${groupUI(cat)}${cat==='zbll'?`<div class="chips">${['T','U','L','H','Pi','S','AS'].map(s=>`<button data-z="${s}" aria-pressed="${s===zset}">${{S:'Sune',AS:'Antisune',Pi:'Pi'}[s]||s}</button>`).join('')}</div>`:''}<div id="list">${listing(cat)}</div>`;
+ main.innerHTML=`<h2>${INTRO[cat][0]}</h2><p>${INTRO[cat][1]}</p><div class="tools"><input id="q" type="search" placeholder="Chercher un nom ou des mouvements" aria-label="Chercher" value=""><label><input type="checkbox" id="fo"${favOnly?' checked':''}> Favoris seulement</label><span class="mut">${done(cat)} / ${count(cat)} maîtrisés</span></div>${groupUI(cat)}${cat==='zbll'?`<div class="chips">${['T','U','L','H','Pi','S','AS'].map(s=>`<button data-z="${s}" aria-pressed="${s===zset}">${{S:'Sune',AS:'Antisune',Pi:'Pi'}[s]||s}</button>`).join('')}</div>`:''}<div id="list">${listing(cat)}</div>`;
  const gs=document.getElementById('gs');if(gs)gs.onchange=()=>{gsel[cat]=gs.value;query='';pageList(cat)};
+ const fo=document.getElementById('fo');fo.onchange=e=>{favOnly=e.target.checked;e.target.blur();document.getElementById('list').innerHTML=listing(cat)};
  const q=document.getElementById('q');q.value=query;q.oninput=()=>{query=q.value;document.getElementById('list').innerHTML=listing(cat)}}
-function home_(){const D={notation:'Lire R, U, F, M, x, y',debutant:'Résoudre le cube couche par couche','2look':'16 algorithmes pour la dernière couche',f2l:'41 cas',oll:'57 cas',pll:'21 cas',zbll:'472 cas, plus les PLL',coll:'42 cas : coins, arêtes orientées',ollcp:'331 cas : OLL avec les coins placés',zbls:'305 cas : dernière paire et arêtes',vls:'509 cas : dernière paire et coins',cmll:'42 cas : coins de la méthode Roux',entrainement:'Mélange, chrono et solution',defi:'Un cas du jour par catégorie, le même pour tous',chrono:'Mélanges aléatoires et chronomètre',synchro:'Copier ta progression entre le site et le bot'};
+function home_(){const D={notation:'Lire R, U, F, M, x, y',debutant:'Résoudre le cube couche par couche','2look':'16 algorithmes pour la dernière couche',f2l:'41 cas',oll:'57 cas',pll:'21 cas',zbll:'472 cas, plus les PLL',coll:'42 cas : coins, arêtes orientées',ollcp:'331 cas : OLL avec les coins placés',zbls:'305 cas : dernière paire et arêtes',vls:'509 cas : dernière paire et coins',cmll:'42 cas : coins de la méthode Roux',entrainement:'Mélange, chrono et solution',defi:'Un cas du jour par catégorie, le même pour tous',stats:'Cas lents, moyennes, courbes et records',quiz:'Reconnais le cas à partir du schéma',chrono:'Mélanges aléatoires et chronomètre',synchro:'Copier ta progression entre le site et le bot'};
  main.innerHTML=`<h2>Par où commencer ?</h2><p>Suis les catégories dans l'ordre : notation, méthode débutant, 2-Look, F2L, puis PLL et OLL complets. COLL, OLLCP, ZBLL, ZBLS, VLS et CMLL (méthode Roux) sont des ensembles avancés. Chaque cas propose plusieurs algorithmes quand il en existe.</p><div class="grid">${TABS.slice(1).map(([k,n])=>`<a href="#${k}" style="color:inherit;text-decoration:none"><div class="panel" style="margin:0;height:100%"><b>${n}</b><div class="mut">${D[k]}</div>${count(k)?`<div class="mut">${done(k)} / ${count(k)} maîtrisés</div>`:''}</div></a>`).join('')}</div><p class="mut">Ta progression reste enregistrée dans ce navigateur. Les schémas supposent le jaune en haut et le vert devant.</p>`}
 const NOTA=[['R','face droite'],['L','face gauche'],['U','face du haut'],['D','face du bas'],['F','face avant'],['B','face arrière'],['r','deux couches à droite (aussi Rw)'],['f','deux couches devant'],['M','tranche du milieu, sens de L'],['E','tranche horizontale, sens de D'],['S','tranche debout, sens de F'],['x','tout le cube, sens de R'],['y','tout le cube, sens de U'],['z','tout le cube, sens de F']];
 function notation(){main.innerHTML=`<h2>La notation</h2><p>Une lettre seule est un quart de tour dans le sens des aiguilles d'une montre, en regardant la face concernée. Avec une apostrophe (R'), on tourne dans l'autre sens. Avec un 2 (R2), on fait un demi-tour. Touche une carte pour voir le mouvement.</p><div class="grid">${NOTA.map(([m,t])=>`<button class="case" data-n="${m}">${iso(run(solved(),parse(m)),'full')}<div><b>${m}</b>${t}</div></button>`).join('')}</div>`}
@@ -177,22 +198,70 @@ const STEPS=[['La croix blanche','Place les quatre arêtes blanches autour du ce
 ['Tourner les coins','Jaune en haut. Mets un coin mal orienté devant à droite, répète la formule jusqu’à ce que son jaune soit en haut, puis tourne seulement U pour amener le suivant. Le cube paraît mélangé pendant l’étape, c’est normal.',"R' D' R D"]];
 function debutant(){main.innerHTML=`<h2>Méthode débutant</h2><p>Huit étapes, couche par couche. Pour les étapes 2 à 7, tiens le blanc en bas et le jaune en haut.</p><ol>${STEPS.map(s=>`<li><div class="panel"><b>${s[0]}</b><p>${s[1]}</p>${s[2]?`<code>${s[2]}</code>`:''}</div></li>`).join('')}</ol>`}
 /* --- fiche et lecture pas à pas --- */
+/* --- cube 3D animé (canvas, projection isométrique) --- */
+function Cube3D(start,view,ms0){
+ const S={c:start,ms:ms0,i:0,playing:false,speed:1,flip:false,raf:0,cv:null,anim:null,hold:0,ui:()=>{}};
+ const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+ const rotL=(v,a,ph)=>{const i=(a+1)%3,j=(a+2)%3,r=v.slice(),cs=Math.cos(ph),sn=Math.sin(ph);r[i]=v[i]*cs-v[j]*sn;r[j]=v[i]*sn+v[j]*cs;return r};
+ const proj=v=>{const[x,y,z]=S.flip?[-v[0],v[1],-v[2]]:v;return[(x-z)*.7071,-y*.8165+(x+z)*.4082,(x+y+z)*.5774]};
+ function frame(){const cv=S.cv;if(!cv||!cv.isConnected)return;const g=cv.getContext('2d'),W=cv.width,H=cv.height,k0=W/6.3,an=S.anim,plastic=cssv('--plastic')||'#12141a',off=cssv('--off')||'#8b90a0';
+  g.clearRect(0,0,W,H);const items=[],pt=(v)=>{const q=proj(v);return[W/2+q[0]*k0,H/2+q[1]*k0]};
+  const poly=(vs,fill)=>{g.beginPath();vs.map(pt).forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill()};
+  const fv=S.flip?[-1,1,-1]:[1,1,1];
+  if(an&&an.ph){const lo=Math.min(...an.l)-.5,hi=Math.max(...an.l)+.5,o=[0,1,2].filter(q=>q!==an.a);
+   for(const pl of[lo,hi])if(Math.abs(pl)<1.4){const vs=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,w])=>{const v=[0,0,0];v[an.a]=pl;v[o[0]]=u*1.5;v[o[1]]=w*1.5;return rotL(v,an.a,an.ph)});poly(vs,plastic)}}
+  for(let k=0;k<54;k++){const[p,n]=ST[k],mov=an&&an.l.includes(p[an.a]);let P=[p[0]+n[0]*.5,p[1]+n[1]*.5,p[2]+n[2]*.5],N=n.slice();
+   if(mov){P=rotL(P,an.a,an.ph);N=rotL(N,an.a,an.ph)}
+   if(N[0]*fv[0]+N[1]*fv[1]+N[2]*fv[2]<.05)continue;
+   const ax=[0,1,2].filter(q=>!n[q]);
+   const quad=r=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,w])=>{const v=[p[0]+n[0]*.5,p[1]+n[1]*.5,p[2]+n[2]*.5];v[ax[0]]+=u*r;v[ax[1]]+=w*r;return mov?rotL(v,an.a,an.ph):v});
+   let c=view==='f2l'?f2lColour(S.c,p,faceOf(n)):colour(S.c[k],view);if(c.startsWith('var('))c=off;
+   items.push({d:proj(P)[2],base:quad(.5),st:quad(.43),c})}
+  items.sort((x,y)=>x.d-y.d);for(const it of items){poly(it.base,plastic);poly(it.st,it.c)}}
+ function loop(ts){if(!S.playing)return;
+  if(ts>=S.hold){if(!S.anim){if(S.i>=S.ms.length){S.playing=false;S.ui();frame();return}
+    const m=S.ms[S.i],[a,l,d]=M[m[0]],tn=m[1].includes('2')?2:m[1]==="'"?-1:1;S.anim={a,l,tot:d*tn*Math.PI/2,t0:ts,dur:(tn===2?640:430)/S.speed,ph:0,m}}
+   const u=Math.min(1,(ts-S.anim.t0)/S.anim.dur),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;S.anim.ph=S.anim.tot*e;
+   if(u>=1){S.c=turn(S.c,S.anim.m);S.anim=null;S.i++;S.hold=ts+130/S.speed}}
+  frame();S.raf=requestAnimationFrame(loop)}
+ S.play=()=>{if(S.playing)return;if(S.i>=S.ms.length)S.reset();S.playing=true;S.hold=0;S.ui();S.raf=requestAnimationFrame(loop)};
+ S.pause=()=>{S.playing=false;cancelAnimationFrame(S.raf);S.ui()};
+ S.stop=()=>{S.playing=false;cancelAnimationFrame(S.raf)};
+ S.reset=()=>{cancelAnimationFrame(S.raf);S.playing=false;S.c=start;S.i=0;S.anim=null;frame();S.ui()};
+ S.setMoves=ms=>{S.ms=ms;S.reset()};
+ S.attach=cv=>{S.cv=cv;frame()};S.draw=frame;S.flipView=()=>{S.flip=!S.flip;frame()};
+ return S}
+const HTML3D=`<canvas id="c3" width="640" height="640" role="img" aria-label="Animation 3D du cube" style="display:block;width:100%;max-width:300px;aspect-ratio:1;margin:8px auto"></canvas><div class="row"><button id="p3" class="main">Lecture</button><button id="r3">Recommencer</button><button id="v3">Tourner la vue</button><select id="s3" aria-label="Vitesse"><option value="0.5">Lent</option><option value="1">Normal</option><option value="2">Rapide</option></select></div>`;
 function open_(title,algs,view,start,d){
- algs=[].concat(algs);let ai=0,n=0;const isoView=['f2l','zbls','vls'].includes(view)?view:'full';
- function paint(){const ms=parse(algs[ai]);
-  dlg.innerHTML=`<h2 style="margin:0">${title}</h2>${d&&!['f2l','zbls','vls'].includes(view)?draw(start,view):''}${iso(run(start,ms.slice(0,n)),isoView)}${algs.length>1?`<div class="row">${algs.map((a,i)=>`<button data-a="${i}" aria-pressed="${i===ai}">Algo ${i+1} · ${parse(a).length}</button>`).join('')}</div>`:''}<div class="center alg">${ms.map((m,i)=>`<span class="mv${i===n-1?' cur':''}">${m.join('')}</span>`).join('')}</div><div class="row"><button id="b0">Début</button><button id="bp">Précédent</button><button id="bn" class="main">Suivant</button></div>${d?`<p class="mut center">Mise en place depuis un cube résolu :<br><code>${str(inv(ms))}</code></p><div class="row">${STN.map((t,i)=>`<button data-s="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div>`:''}<div class="row"><button id="bx">Fermer</button></div>`;
+ algs=[].concat(algs);let ai=0,n=0,det=false,msg='';const isoView=['f2l','zbls','vls'].includes(view)?view:'full';
+ const A3=Cube3D(start,isoView,parse(algs[0]));
+ dlg.addEventListener('close',()=>A3.stop(),{once:true});
+ function paint(){const ms=parse(algs[ai]),note=d?noteOf(d):'',fav=d?isFav(d):false;
+  dlg.innerHTML=`<h2 style="margin:0">${title}</h2>${d&&!['f2l','zbls','vls'].includes(view)?draw(start,view):''}${iso(run(start,ms.slice(0,n)),isoView)}${algs.length>1?`<div class="row">${algs.map((a,i)=>`<button data-a="${i}" aria-pressed="${i===ai}">${i===0&&d&&d.mine?'Mon algo':'Algo '+(i+1)} · ${parse(a).length}</button>`).join('')}</div>`:''}<div class="center alg">${ms.map((m,i)=>`<span class="mv${i===n-1?' cur':''}">${m.join('')}</span>`).join('')}</div><div class="row"><button id="b0">Début</button><button id="bp">Précédent</button><button id="bn" class="main">Suivant</button></div>${HTML3D}${d?`<p class="mut center">Mise en place depuis un cube résolu :<br><code>${str(inv(ms))}</code></p><div class="row">${STN.map((t,i)=>`<button data-s="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div><details${det||d.mine||note||fav?' open':''} style="margin:8px 0"><summary>Mon algo, note et favori</summary><div class="row"><button id="fv" aria-pressed="${fav}">${fav?'★ Favori':'☆ Favori'}</button></div><label class="mut" for="nt">Note</label><textarea id="nt" rows="2" placeholder="Une astuce, un piège, un doigté…">${esc(note)}</textarea><div class="row"><button id="nts">Enregistrer la note</button></div><label class="mut" for="cu">Mon algorithme</label><input id="cu" style="width:100%" value="${esc(d.mine)}" placeholder="Par exemple R U R' U'" autocomplete="off" spellcheck="false"><div class="row"><button id="cus">Enregistrer mon algo</button><button id="cur">Retirer</button></div><div id="cum" role="status" class="mut"></div></details>`:''}<div class="row"><button id="bx">Fermer</button></div>`;
   const $=i=>dlg.querySelector('#'+i);
   $('b0').onclick=()=>{n=0;paint();$('b0').focus()};$('bp').onclick=()=>{n=Math.max(0,n-1);paint();$('bp').focus()};$('bn').onclick=()=>{n=Math.min(ms.length,n+1);paint();$('bn').focus()};$('bx').onclick=()=>dlg.close();
-  dlg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ai=+b.dataset.a;n=0;paint();dlg.querySelector('[data-a="'+ai+'"]').focus()});
-  dlg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{prog[pid(d)]=+b.dataset.s;save();paint()})}
- paint();if(!dlg.open)dlg.showModal()}
+  dlg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ai=+b.dataset.a;n=0;A3.setMoves(parse(algs[ai]));paint();dlg.querySelector('[data-a="'+ai+'"]').focus()});
+  dlg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{prog[pid(d)]=+b.dataset.s;save();paint()});
+  A3.ui=()=>{const p=dlg.querySelector('#p3');if(p)p.textContent=A3.playing?'Pause':(A3.i>0&&A3.i<A3.ms.length?'Reprendre':'Lecture')};
+  A3.attach($('c3'));A3.ui();
+  $('p3').onclick=()=>{A3.playing?A3.pause():A3.play()};$('r3').onclick=()=>A3.reset();$('v3').onclick=()=>A3.flipView();$('s3').value=String(A3.speed);$('s3').onchange=e=>{A3.speed=+e.target.value};
+  if(d){const dt=dlg.querySelector('details');dt.ontoggle=()=>{det=dt.open};
+   $('fv').onclick=()=>{setNote(d,noteOf(d),!isFav(d));det=true;paint()};
+   $('nts').onclick=()=>{setNote(d,$('nt').value.trim(),isFav(d));det=true;msg='Note enregistrée.';paint()};
+   $('cus').onclick=()=>{const a=$('cu').value.trim().replace(/\s+/g,' ');det=true;if(!a){msg='Saisis un algorithme.';paint();return}
+    const r=checkAlg(d,a);if(r.bad){msg='Notation non reconnue. Utilise U, R, F, L, D, B, M, E, S, r, l, u, d, f, b, x, y, z avec \' ou 2.';paint();return}
+    custom[pid(d)]=[a,Date.now()];applyCustom();algs=[].concat(d.algs);ai=0;n=0;A3.setMoves(parse(algs[0]));persSave();
+    msg=r.ok?'Enregistré. Vérifié : il donne le même résultat que l\'algorithme de la liste.':'Enregistré. Attention : il ne donne pas le même résultat que l\'algorithme de la liste, vérifie-le sur un cube.';paint()};
+   $('cur').onclick=()=>{det=true;if(custom[pid(d)]&&custom[pid(d)][0]){custom[pid(d)]=['',Date.now()];applyCustom();algs=[].concat(d.algs);ai=0;n=0;A3.setMoves(parse(algs[0]));persSave();msg='Algorithme retiré.'}paint()};
+   if(msg){$('cum').textContent=msg;msg=''}}}
+ paint();if(!dlg.open)dlg.showModal();A3.draw()}
 dlg.addEventListener('close',()=>{const h=cur();if(INTRO[h]){const y=scrollY;pageList(h);scrollTo(0,y)}});
 /* --- entraînement --- */
 const T={cat:'pll',sub:'all',mode:'all',pick:null,d:null,scr:'',show:false,t0:0,on:false,last:null,times:[],sk:{},auto:null,log:[]};
 try{T.log=JSON.parse(localStorage.getItem('cube-tlog'))||[]}catch(e){}
 let tlDel=[],tlCl=0;try{tlDel=JSON.parse(localStorage.getItem('cube-tlog-del'))||[];tlCl=+localStorage.getItem('cube-tlog-cl')||0}catch(e){}
 T.log.forEach((e,i)=>{if(!e.d)e.d=Date.now()-(T.log.length-i)*1000-Math.random()});
-const persistLog=()=>{try{localStorage.setItem('cube-tlog',JSON.stringify(T.log.slice(-200)));localStorage.setItem('cube-tlog-del',JSON.stringify(tlDel));localStorage.setItem('cube-tlog-cl',String(tlCl))}catch(e){}};
+const persistLog=()=>{try{localStorage.setItem('cube-tlog',JSON.stringify(T.log.slice(-1000)));localStorage.setItem('cube-tlog-del',JSON.stringify(tlDel));localStorage.setItem('cube-tlog-cl',String(tlCl))}catch(e){}};
 const saveLog=()=>{persistLog();cloudDirty()};
 const tt=()=>T.times.map(e=>e.t);
 const caseLog=()=>T.d?T.log.filter(e=>e.k===pid(T.d)):[];
@@ -200,9 +269,24 @@ function logHtml(){const l=caseLog();if(!l.length)return '';
  const sorted=[...l].sort((x,y)=>x.t-y.t||x.d-y.d);
  return `<div class="panel"><b>Essais de ${T.d.name}</b> <span class="mut">(${l.length}, du meilleur au pire temps)</span><div style="display:grid;gap:6px;margin-top:8px;max-height:420px;overflow-y:auto">${sorted.map((e,r)=>`<div class="row" style="justify-content:space-between;margin:0"><span><span class="mut">${r+1}.</span> <b>${fmt(e.t)}</b> <span class="mut">${new Date(e.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span></span><button data-tl="${e.d}" aria-label="Supprimer l'essai ${fmt(e.t)} de ${e.name}">Supprimer</button></div>`).join('')}</div><div class="row"><button id="tlc">Supprimer tous les essais de ce cas</button></div></div>`}
 let tick;
-function pool(){return DATA.filter(d=>d.cat===T.cat&&(T.sub==='all'||d.group===T.sub)&&(T.mode==='all'||(prog[pid(d)]||0)===+T.mode))}
+const revDue=d=>{const r=rev[pid(d)];return !r||r[1]<=Date.now()};
+const modeOk=d=>{const m=T.mode,s=prog[pid(d)]||0;if(m==='all'||m==='weak')return true;if(m==='fav')return isFav(d);if(m==='rev')return s===2&&revDue(d);return s===+m};
+function pool(){return DATA.filter(d=>d.cat===T.cat&&(T.sub==='all'||d.group===T.sub)&&modeOk(d))}
+const revCount=()=>DATA.filter(d=>d.cat===T.cat&&(prog[pid(d)]||0)===2&&revDue(d)).length;
+/* points faibles : les cas lents ou jamais essayés sortent plus souvent */
+function caseAvg(k){const l=T.log.filter(e=>e.k===k).slice(-5);return l.length?l.reduce((a,e)=>a+e.t,0)/l.length:null}
+function pickFrom(p){if(T.mode!=='weak')return p[Math.random()*p.length|0];
+ const av=p.map(d=>caseAvg(pid(d))),t=av.filter(x=>x!==null).sort((a,b)=>a-b),med=t.length?t[t.length>>1]:1;
+ const w=p.map((d,i)=>{const a=av[i];let x=a===null?2.5:Math.min(4,Math.max(.4,a/med));return x*((prog[pid(d)]||0)===2?.6:1)});
+ let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<p.length;i++){r-=w[i];if(r<=0)return p[i]}return p[p.length-1]}
+/* révision espacée : un cas maîtrisé revient après 1, 3, 7, 14, 30 puis 60 jours */
+const REVD=[1,3,7,14,30,60];
+function revCheck(){const d=T.d;if(!d||T.auto||(prog[pid(d)]||0)!==2)return;const k=pid(d),g=goalOf(T.cat),r=rev[k]||[0,0,0];
+ if(T.mode==='rev'&&g.on&&T.last>g.sec*1.5){rev[k]=[0,Date.now()+864e5,Date.now()];prog[k]=1;T.auto={prev:2,name:d.name,t:T.last,demote:true};save()}
+ else{const box=Math.min(r[0]+1,REVD.length-1);rev[k]=[box,Date.now()+REVD[box]*864e5,Date.now()]}
+ persSave()}
 function next(){const p=pool();T.show=false;T.last=null;T.auto=null;if(!p.length){T.d=null;T.times=[];return}
- let d=p.find(c=>c.i===T.pick);if(!d){T.pick=null;do d=p[Math.random()*p.length|0];while(p.length>1&&d===T.d)}T.d=d;T.times=T.log.filter(e=>e.k===pid(d));
+ let d=p.find(c=>c.i===T.pick);if(!d){T.pick=null;do d=pickFrom(p);while(p.length>1&&d===T.d)}T.d=d;T.times=T.log.filter(e=>e.k===pid(d));
  const auf=()=>['','U',"U'",'U2'][Math.random()*4|0];
  T.scr=(auf()+' '+str(inv(parse(d.alg)))+' '+(['f2l'].includes(d.cat)?'':auf())).trim()}
 const fmt=s=>s.toFixed(2)+' s';
@@ -213,7 +297,7 @@ const saveG=()=>{try{localStorage.setItem('cube-goal',JSON.stringify(G))}catch(e
 function goalCheck(){const g=goalOf(T.cat);if(!g.on||!T.d)return;
  const k=pid(T.d);if(T.last<g.sec){T.sk[k]=(T.sk[k]||0)+1;const st=prog[k]||0;if(T.sk[k]>=g.n&&st<2){T.auto={prev:st,name:T.d.name,t:T.last};prog[pid(T.d)]=2;save()}}else T.sk[k]=0}
 function train(){const groups=[...new Set(DATA.filter(d=>d.cat===T.cat).map(d=>d.group))];const d=T.d;
- main.innerHTML=`<h2>Entraînement</h2><p>Applique le mélange à un cube résolu, puis lance le chrono et résous le cas. Barre d'espace ou toucher le chrono pour démarrer et arrêter.</p><div class="tools"><select id="sc" aria-label="Catégorie">${['2look','f2l','oll','pll','coll','ollcp','zbll','zbls','vls','cmll'].map(c=>`<option value="${c}"${c===T.cat?' selected':''}>${TABS.find(t=>t[0]===c)[1]}</option>`).join('')}</select><select id="sg" aria-label="Groupe"><option value="all">Tous les groupes</option>${groups.map(g=>`<option${g===T.sub?' selected':''}>${g}</option>`).join('')}</select><select id="sk" aria-label="Cas"><option value="">Cas aléatoire</option>${pool().map(c=>`<option value="${c.i}"${c.i===T.pick?' selected':''}>${c.name} : ${c.alg}</option>`).join('')}</select><select id="sm" aria-label="Statut des cas"><option value="all"${T.mode==='all'?' selected':''}>Tous les cas</option><option value="1"${T.mode==='1'?' selected':''}>Seulement « En cours »</option><option value="2"${T.mode==='2'?' selected':''}>Seulement « Maîtrisé »</option><option value="0"${T.mode==='0'?' selected':''}>Seulement « À apprendre »</option></select></div>${(g=>`<div class="row"><label><input type="checkbox" id="ga"${g.on?' checked':''}> Passer un cas en « Maîtrisé » si je fais moins de <input type="number" id="gt" min="0.5" step="0.5" value="${g.sec}" style="width:5em" aria-label="Objectif en secondes"> s,</label><label><select id="gn" aria-label="Nombre de fois de suite">${[1,2,3,5].map(n=>`<option value="${n}"${n===g.n?' selected':''}>${n} fois de suite</option>`).join('')}</select></label></div>`)(goalOf(T.cat))}${d?`<div class="panel center"><div><b>${d.name}</b></div><div class="mut">${d.group}</div><div class="mut">Mélange</div><code style="font-size:1.05rem">${T.scr}</code><div class="big">${draw(normalize(run(solved(),parse(T.scr))),d.view)}</div><div class="timer" id="tm" role="button" tabindex="0" aria-label="Chronomètre">${T.last===null?'0.00 s':fmt(T.last)}</div><div class="row" role="group" aria-label="Statut du cas">${STN.map((t,i)=>`<button data-ts="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div>${T.auto?`<p class="center" role="status" style="color:var(--ok)"><b>Objectif atteint (${fmt(T.auto.t)}) : ${T.auto.name} est passé en Maîtrisé.</b> <button id="undo">Annuler</button></p>`:''}<div class="row"><button id="sh">${T.show?'Masquer':'Voir'} la solution</button><button id="nx" class="main">${T.pick===null?'Cas suivant':'Nouveau mélange'}</button></div>${T.show?`<p class="center"><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}</div>`:'<div class="panel">Aucun cas dans cette sélection. Marque des cas « En cours » ou « Maîtrisé » (ici ou dans leur onglet), ou change le filtre de statut.</div>'}${T.times.length?`${goalOf(T.cat).on&&T.d&&T.times.length?`<p class="mut">Sous ${goalOf(T.cat).sec} s : ${Math.min(T.sk[pid(T.d)]||0,goalOf(T.cat).n)} / ${goalOf(T.cat).n} de suite pour ce cas.</p>`:''}<p class="mut">Essais : ${T.times.length}. Moyenne : ${fmt(tt().reduce((a,b)=>a+b)/T.times.length)}. Meilleur : ${fmt(Math.min(...tt()))}.</p>`:''}${logHtml()}`;
+ main.innerHTML=`<h2>Entraînement</h2><p>Applique le mélange à un cube résolu, puis lance le chrono et résous le cas. Barre d'espace ou toucher le chrono pour démarrer et arrêter.</p><div class="tools"><select id="sc" aria-label="Catégorie">${['2look','f2l','oll','pll','coll','ollcp','zbll','zbls','vls','cmll'].map(c=>`<option value="${c}"${c===T.cat?' selected':''}>${TABS.find(t=>t[0]===c)[1]}</option>`).join('')}</select><select id="sg" aria-label="Groupe"><option value="all">Tous les groupes</option>${groups.map(g=>`<option${g===T.sub?' selected':''}>${g}</option>`).join('')}</select><select id="sk" aria-label="Cas"><option value="">Cas aléatoire</option>${pool().map(c=>`<option value="${c.i}"${c.i===T.pick?' selected':''}>${c.name} : ${c.alg}</option>`).join('')}</select><select id="sm" aria-label="Statut des cas"><option value="all"${T.mode==='all'?' selected':''}>Tous les cas</option><option value="1"${T.mode==='1'?' selected':''}>Seulement « En cours »</option><option value="2"${T.mode==='2'?' selected':''}>Seulement « Maîtrisé »</option><option value="0"${T.mode==='0'?' selected':''}>Seulement « À apprendre »</option><option value="fav"${T.mode==='fav'?' selected':''}>Seulement mes favoris</option><option value="weak"${T.mode==='weak'?' selected':''}>Points faibles (cas lents en priorité)</option><option value="rev"${T.mode==='rev'?' selected':''}>Révision : maîtrisés à revoir (${revCount()})</option></select></div>${(g=>`<div class="row"><label><input type="checkbox" id="ga"${g.on?' checked':''}> Passer un cas en « Maîtrisé » si je fais moins de <input type="number" id="gt" min="0.5" step="0.5" value="${g.sec}" style="width:5em" aria-label="Objectif en secondes"> s,</label><label><select id="gn" aria-label="Nombre de fois de suite">${[1,2,3,5].map(n=>`<option value="${n}"${n===g.n?' selected':''}>${n} fois de suite</option>`).join('')}</select></label></div>`)(goalOf(T.cat))}${d?`<div class="panel center"><div><b>${d.name}</b></div><div class="mut">${d.group}</div><div class="mut">Mélange</div><code style="font-size:1.05rem">${T.scr}</code><div class="big">${draw(normalize(run(solved(),parse(T.scr))),d.view)}</div><div class="timer" id="tm" role="button" tabindex="0" aria-label="Chronomètre">${T.last===null?'0.00 s':fmt(T.last)}</div><div class="row" role="group" aria-label="Statut du cas">${STN.map((t,i)=>`<button data-ts="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div>${T.auto?`<p class="center" role="status" style="color:var(--ok)"><b>${T.auto.demote?`Trop lent (${fmt(T.auto.t)}) : ${T.auto.name} repasse en « En cours ».`:`Objectif atteint (${fmt(T.auto.t)}) : ${T.auto.name} est passé en Maîtrisé.`}</b> <button id="undo">Annuler</button></p>`:''}<div class="row"><button id="sh">${T.show?'Masquer':'Voir'} la solution</button><button id="nx" class="main">${T.pick===null?'Cas suivant':'Nouveau mélange'}</button></div>${T.show?`<p class="center"><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}</div>`:'<div class="panel">Aucun cas dans cette sélection. Marque des cas « En cours » ou « Maîtrisé » (ici ou dans leur onglet), ou change le filtre de statut.</div>'}${T.times.length?`${goalOf(T.cat).on&&T.d&&T.times.length?`<p class="mut">Sous ${goalOf(T.cat).sec} s : ${Math.min(T.sk[pid(T.d)]||0,goalOf(T.cat).n)} / ${goalOf(T.cat).n} de suite pour ce cas.</p>`:''}<p class="mut">Essais : ${T.times.length}. Moyenne : ${fmt(tt().reduce((a,b)=>a+b)/T.times.length)}. Meilleur : ${fmt(Math.min(...tt()))}.</p>`:''}${logHtml()}`;
  const $=i=>document.getElementById(i);
  $('sc').onchange=e=>{T.cat=e.target.value;T.sub='all';T.pick=null;T.times=[];next();train()};
  {const g=goalOf(T.cat);$('ga').onchange=e=>{g.on=e.target.checked;T.sk={};saveG();train()};$('gt').onchange=e=>{g.sec=Math.max(.5,+e.target.value||g.sec);T.sk={};saveG();train()};$('gn').onchange=e=>{g.n=+e.target.value;T.sk={};saveG();train()}}
@@ -226,7 +310,7 @@ function train(){const groups=[...new Set(DATA.filter(d=>d.cat===T.cat).map(d=>d
  $('sk').onchange=e=>{stop();T.pick=e.target.value===''?null:+e.target.value;next();train()};
  if(d){$('sh').onclick=()=>{stop();T.show=!T.show;train()};$('nx').onclick=()=>{stop();next();train()};$('tm').onpointerdown=toggle}}
 function toggle(){const el=document.getElementById('tm');if(!el)return;if(T.on){stop();train()}else{T.on=true;T.t0=performance.now();tick=setInterval(()=>el.textContent=fmt((performance.now()-T.t0)/1000),30)}}
-function stop(){if(!T.on)return;clearInterval(tick);T.on=false;T.last=(performance.now()-T.t0)/1000;const en={t:T.last,name:T.d?T.d.name:'',k:T.d?pid(T.d):'',d:Date.now()+Math.random()};T.times.push(en);T.log.push(en);saveLog();goalCheck()}
+function stop(){if(!T.on)return;clearInterval(tick);T.on=false;T.last=(performance.now()-T.t0)/1000;const en={t:T.last,name:T.d?T.d.name:'',k:T.d?pid(T.d):'',d:Date.now()+Math.random()};T.times.push(en);T.log.push(en);saveLog();goalCheck();revCheck()}
 addEventListener('keydown',e=>{if(e.code==='Space'&&cur()==='entrainement'&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)toggle()}});
 
 /* --- chrono façon csTimer --- */
@@ -240,59 +324,96 @@ let solvesDel=[],solvesCl=0;try{solvesDel=JSON.parse(localStorage.getItem('cube-
 const persistS=()=>{try{localStorage.setItem('cube-solves',JSON.stringify(solves));localStorage.setItem('cube-solves-del',JSON.stringify(solvesDel));localStorage.setItem('cube-solves-cl',String(solvesCl))}catch(e){}};
 const saveS=()=>{persistS();cloudDirty()};
 let insp=false;try{insp=localStorage.getItem('cube-insp')==='1'}catch(e){}
-const C={scr:'',hist:[],hi:-1,phase:'idle',swallow:false,t0:0,i0:0,inspOn:false,pen:0,iv:0,to:0,clear:false};
+const C={sp:[],sm:null,scr:'',hist:[],hi:-1,phase:'idle',swallow:false,t0:0,i0:0,inspOn:false,pen:0,iv:0,to:0,clear:false};
 const eff=v=>v.pen<0?Infinity:v.t+(v.pen||0);
 const f2=x=>{if(!isFinite(x))return 'DNF';if(x>=60){const m=Math.floor(x/60);return m+':'+(x-m*60).toFixed(2).padStart(5,'0')}return x.toFixed(2)};
 const fS=v=>v.pen<0?'DNF':f2(eff(v))+(v.pen>0?'+':'');
-function avgN(n,end=solves.length){if(end<n)return null;const a=solves.slice(end-n,end).map(eff).sort((x,y)=>x-y);const m=a.slice(1,n-1);if(m.some(x=>!isFinite(x)))return Infinity;return m.reduce((p,q)=>p+q,0)/m.length}
+function avgN(n,end,L){L=L||sv();if(end===undefined)end=L.length;if(end<n)return null;const a=L.slice(end-n,end).map(eff).sort((x,y)=>x-y);const m=a.slice(1,n-1);if(m.some(x=>!isFinite(x)))return Infinity;return m.reduce((p,q)=>p+q,0)/m.length}
 function newScr(){C.scr=genScr();C.hist.push(C.scr);C.hi=C.hist.length-1;if(C.hist.length>50){C.hist.shift();C.hi--}}
 function resetChrono(){clearInterval(C.iv);clearTimeout(C.to);C.phase='idle';C.inspOn=false;C.swallow=false}
 function paintT(txt){const el=document.getElementById('tb');if(!el)return;
  el.className='tbig'+(C.phase==='hold'?' hold':C.phase==='ready'?' ready':C.inspOn&&C.phase!=='run'?' insp':'');
- el.textContent=txt!==undefined?txt:C.inspOn&&C.phase!=='run'?inspTxt():(solves.length&&!C.clear?fS(solves[solves.length-1]):'0.00')}
+ el.textContent=txt!==undefined?txt:C.inspOn&&C.phase!=='run'?inspTxt():(sv().length&&!C.clear?fS(sv()[sv().length-1]):'0.00')}
 const inspTxt=()=>{const e=(performance.now()-C.i0)/1000;return e<=15?String(Math.ceil(15-e)):e<=17?'+2':'DNF'};
-function chronoDown(){if(C.phase==='run'){const t=(performance.now()-C.t0)/1000;clearInterval(C.iv);solves.push({t,pen:C.pen,scr:C.scr,d:Date.now()});saveS();C.phase='idle';C.swallow=true;C.inspOn=false;C.clear=false;newScr();chrono();return}
+function chronoDown(src){if(C.phase==='run'){const t=(performance.now()-C.t0)/1000;const st=stepsOf();if(C.sp.length<st.length-1&&t-(C.sp[C.sp.length-1]||0)>.2){C.sp.push(t);stpPaint();return}
+ clearInterval(C.iv);const v={t,pen:C.pen,scr:C.scr,d:Date.now()};if(SES.cur)v.s=SES.cur;if(st.length>1)v.sp=[...C.sp,t];solves.push(v);saveS();C.phase='idle';C.swallow=src!=='k';C.inspOn=false;C.clear=false;newScr();chrono();return}
  if(C.phase!=='idle')return;C.phase='hold';paintT(C.inspOn?inspTxt():undefined);C.to=setTimeout(()=>{if(C.phase==='hold'){C.phase='ready';paintT(C.inspOn?inspTxt():'0.00')}},300)}
 function chronoUp(){if(C.swallow){C.swallow=false;return}
  if(C.phase==='hold'){clearTimeout(C.to);C.phase='idle';paintT();return}
  if(C.phase!=='ready')return;
  if(insp&&!C.inspOn){C.phase='idle';C.inspOn=true;C.i0=performance.now();clearInterval(C.iv);C.iv=setInterval(()=>paintT(),100);paintT();return}
  let pen=0;if(C.inspOn){const e=(performance.now()-C.i0)/1000;pen=e<=15?0:e<=17?2:-1}
- clearInterval(C.iv);C.pen=pen;C.phase='run';C.inspOn=false;C.t0=performance.now();
+ clearInterval(C.iv);C.pen=pen;C.sp=[];C.phase='run';stpPaint();C.inspOn=false;C.t0=performance.now();
  const el=document.getElementById('tb');paintT('0.00');C.iv=setInterval(()=>{el.textContent=f2((performance.now()-C.t0)/1000)},30)}
 const inField=t=>/INPUT|SELECT|TEXTAREA/.test(t.tagName);
 addEventListener('keydown',e=>{if(cur()!=='chrono'||dlg.open||inField(e.target))return;
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)chronoDown()}else if(C.phase==='run'&&!e.repeat){e.preventDefault();chronoDown()}});
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)chronoDown()}else if(C.phase==='run'&&!e.repeat){e.preventDefault();chronoDown('k')}});
 addEventListener('keyup',e=>{if(cur()!=='chrono'||dlg.open||inField(e.target))return;if(e.code==='Space'){e.preventDefault();chronoUp()}});
+let SES=LS('cube-ses',null);if(!SES||!Array.isArray(SES.list)||!SES.list.length)SES={list:[['','Principale',0,0]],cur:''};
+const sesSave=()=>{try{localStorage.setItem('cube-ses',JSON.stringify(SES))}catch(e){}cloudDirty()};
+const sesLive=()=>SES.list.filter(s=>!s[3]);
+if(!sesLive().some(s=>s[0]===SES.cur))SES.cur='';
+const sv=()=>solves.filter(v=>(v.s||'')===SES.cur);
+const PRESETS=[['full','Complète',['Résolution']],['2','2 étapes',['F2L','Dernière couche']],['cfop','CFOP 4 étapes',['Croix','F2L','OLL','PLL']],['roux','Roux 3 étapes',['Blocs','CMLL','LSE']]];
+let stepId='full';try{stepId=localStorage.getItem('cube-steps')||'full'}catch(e){}
+if(!PRESETS.some(p=>p[0]===stepId))stepId='full';
+const stepsOf=()=>(PRESETS.find(p=>p[0]===stepId)||PRESETS[0])[2];
+function stpPaint(){const e=document.getElementById('stp');if(!e)return;const s=stepsOf();e.textContent=s.length>1?(C.phase==='run'?`Étape ${C.sp.length+1} sur ${s.length} : ${s[C.sp.length]}. Appuie pour passer à la suite.`:`${s.length} étapes : ${s.join(', ')}`):''}
+function csvText(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"',n=x=>x.toFixed(2).replace('.',','),names=Object.fromEntries(SES.list.map(s=>[s[0],s[1]]));
+ const rows=[['Session','Date','Temps (s)','Pénalité','Temps final (s)','Mélange','Étapes (s, cumulés)']];
+ solves.forEach(v=>rows.push([names[v.s||'']||'',new Date(v.d).toISOString(),n(v.t),v.pen<0?'DNF':v.pen>0?'+2':'',v.pen<0?'DNF':n(v.t+(v.pen||0)),v.scr||'',(v.sp||[]).map(n).join(' ')]));
+ return '\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')}
+async function csvExport(){const data=new Blob([csvText()],{type:'text/csv;charset=utf-8'}),name='chrono-rubiks-'+dayStr()+'.csv';
+ try{const dl=window.claude&&claude.use&&await claude.use('downloads');if(dl){await dl.save({filename:name,data});return}}catch(e){if(e&&e.code==='declined')throw e}
+ const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function stat(l,v){return `<div><span class="mut">${l}</span><b>${v}</b></div>`}
 function chrono(){
  if(!C.scr)newScr();
- const ok=solves.filter(v=>v.pen>=0).map(eff),best=ok.length?Math.min(...ok):null;
- const a5=avgN(5),a12=avgN(12);let ba5=null;for(let i=5;i<=solves.length;i++){const v=avgN(5,i);if(isFinite(v)&&(ba5===null||v<ba5))ba5=v}
+ const L=sv(),ok=L.filter(v=>v.pen>=0).map(eff),best=ok.length?Math.min(...ok):null;
+ const a5=avgN(5),a12=avgN(12);let ba5=null;for(let i=5;i<=L.length;i++){const v=avgN(5,i);if(isFinite(v)&&(ba5===null||v<ba5))ba5=v}
  const mean=ok.length?ok.reduce((p,q)=>p+q,0)/ok.length:null;
- const last=solves.length?solves[solves.length-1]:null,cf=x=>x===null?'-':f2(x);
+ const last=L.length?L[L.length-1]:null,cf=x=>x===null?'-':f2(x),st=stepsOf();
+ const sesRow=C.sm==='add'||C.sm==='ren'?`<div class="row"><input id="sn" type="text" maxlength="30" value="${C.sm==='ren'?esc((SES.list.find(s=>s[0]===SES.cur)||[0,''])[1]):''}" placeholder="Nom de la session" aria-label="Nom de la session" style="width:14em"><button id="sok" class="main">OK</button><button id="sno">Annuler</button></div>`:C.sm==='del'?`<div class="row"><span>Supprimer cette session et ses ${L.length} temps ?</span><button id="sok" class="main">Supprimer</button><button id="sno">Annuler</button></div>`:'';
  main.innerHTML=`<h2>Chrono</h2><p>Maintiens la barre d'espace (ou le chrono sur téléphone) jusqu'à ce qu'il devienne vert, relâche pour lancer, puis appuie sur une touche pour arrêter.</p>
  <div class="ct"><div>
  <div class="panel"><div class="scr" id="sc">${C.scr}</div><div class="row"><button id="pv"${C.hi<1?' disabled':''}>Mélange précédent</button><button id="nw">Nouveau mélange</button></div><div class="net">${net(run(solved(),parse(C.scr)))}</div></div>
  <div class="tbig" id="tb" role="button" tabindex="0" aria-label="Chronomètre"></div>
- <div class="row"><label><input type="checkbox" id="ins"${insp?' checked':''}> Inspection de 15 secondes</label></div>
+ <div class="center mut" id="stp" aria-live="polite"></div>
+ <div class="row"><label><input type="checkbox" id="ins"${insp?' checked':''}> Inspection de 15 secondes</label><label>Étapes <select id="stm" aria-label="Mode par étapes">${PRESETS.map(p=>`<option value="${p[0]}"${p[0]===stepId?' selected':''}>${p[1]}${p[2].length>1?' : '+p[2].join(', '):''}</option>`).join('')}</select></label></div>
  </div><div>
- <div class="panel"><div class="stats">${stat('Dernier',last?fS(last):'-')}${stat('Meilleur',cf(best))}${stat('Moyenne de 5',a5===null?'-':cf(a5))}${stat('Moyenne de 12',a12===null?'-':cf(a12))}${stat('Meilleure moy. de 5',cf(ba5))}${stat('Moyenne session',cf(mean))}</div><p class="mut" style="margin:10px 0 0">${solves.length} résolution${solves.length>1?'s':''}. Moyenne de 5 : sans le meilleur ni le pire temps.</p></div>
- <div class="panel"><b>Historique</b><div class="sv" style="margin-top:8px">${solves.length?solves.map((v,i)=>`<button data-sv="${i}" title="Résolution ${i+1}">${fS(v)}</button>`).reverse().join(''):'<span class="mut">Aucun temps pour le moment.</span>'}</div>${solves.length?`<div class="row"><button id="cl">${C.clear?'Confirmer : tout effacer':'Effacer la session'}</button></div>`:''}</div>
+ <div class="panel"><div class="row"><label>Session <select id="ses" aria-label="Session">${sesLive().map(s=>`<option value="${esc(s[0])}"${s[0]===SES.cur?' selected':''}>${esc(s[1])}</option>`).join('')}</select></label><button id="sa">Nouvelle</button><button id="sr">Renommer</button>${SES.cur?'<button id="sd">Supprimer</button>':''}</div>${sesRow}</div>
+ <div class="panel"><div class="stats">${stat('Dernier',last?fS(last):'-')}${stat('Meilleur',cf(best))}${stat('Moyenne de 5',a5===null?'-':cf(a5))}${stat('Moyenne de 12',a12===null?'-':cf(a12))}${stat('Meilleure moy. de 5',cf(ba5))}${stat('Moyenne session',cf(mean))}</div><p class="mut" style="margin:10px 0 0">${L.length} résolution${L.length>1?'s':''}. Moyenne de 5 : sans le meilleur ni le pire temps.</p></div>
+ <div class="panel"><b>Historique</b><div class="sv" style="margin-top:8px">${L.length?L.map((v,i)=>`<button data-sv="${i}" title="Résolution ${i+1}">${fS(v)}</button>`).reverse().join(''):'<span class="mut">Aucun temps pour le moment.</span>'}</div>${L.length?`<div class="row"><button id="cl">${C.clear?'Confirmer : tout effacer':'Effacer la session'}</button></div>`:''}</div>
+ <div class="panel"><div class="row"><button id="csv"${solves.length?'':' disabled'}>Exporter en CSV</button><button id="csc"${solves.length?'':' disabled'}>Copier le CSV</button></div><p class="mut" id="csvm" role="status" style="margin:6px 0 0">Toutes les sessions, avec date, pénalité, mélange et temps par étape.</p></div>
  </div></div>`;
  C.clear=false;
  const $=i=>document.getElementById(i),tb=$('tb');
- paintT(C.phase==='run'?undefined:undefined);
+ paintT();stpPaint();
  $('nw').onclick=()=>{newScr();chrono()};
  $('pv').onclick=()=>{if(C.hi>0){C.hi--;C.scr=C.hist[C.hi];chrono()}};
  $('ins').onchange=e=>{insp=e.target.checked;e.target.blur();try{localStorage.setItem('cube-insp',insp?'1':'0')}catch(x){}};
+ $('stm').onchange=e=>{stepId=e.target.value;try{localStorage.setItem('cube-steps',stepId)}catch(x){}e.target.blur();chrono()};
+ $('ses').onchange=e=>{SES.cur=e.target.value;C.sm=null;sesSave();chrono()};
+ $('sa').onclick=()=>{C.sm='add';chrono();$('sn').focus()};
+ $('sr').onclick=()=>{C.sm='ren';chrono();$('sn').focus()};
+ const sd=$('sd');if(sd)sd.onclick=()=>{C.sm='del';chrono()};
+ const sno=$('sno');if(sno)sno.onclick=()=>{C.sm=null;chrono()};
+ const sok=$('sok');if(sok)sok.onclick=()=>{const n=$('sn'),name=n?n.value.trim().slice(0,30):'',now=Date.now();
+  if(C.sm==='add'){if(name){const id='s'+now.toString(36);SES.list.push([id,name,now,0]);SES.cur=id}}
+  else if(C.sm==='ren'){const s=SES.list.find(s=>s[0]===SES.cur);if(s&&name){s[1]=name;s[2]=now}}
+  else if(C.sm==='del'&&SES.cur){const s=SES.list.find(s=>s[0]===SES.cur);solves.filter(v=>(v.s||'')===SES.cur).forEach(v=>solvesDel.push(v.d));solves=solves.filter(v=>(v.s||'')!==SES.cur);if(s){s[3]=1;s[2]=now}SES.cur='';saveS()}
+  C.sm=null;sesSave();chrono()};
+ const sn=$('sn');if(sn)sn.onkeydown=e=>{if(e.key==='Enter')sok.click();else if(e.key==='Escape')sno.click()};
  tb.onpointerdown=e=>{e.preventDefault();chronoDown()};tb.onpointerup=e=>{e.preventDefault();chronoUp()};tb.onpointercancel=()=>{if(C.phase==='hold'){clearTimeout(C.to);C.phase='idle';paintT()}};
- const cl=$('cl');if(cl)cl.onclick=()=>{if(C.clear){solves=[];solvesCl=Date.now();saveS();C.clear=false;chrono()}else{C.clear=true;cl.textContent='Confirmer : tout effacer'}};
- main.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>solveDlg(+b.dataset.sv))}
-function solveDlg(i){const v=solves[i];if(!v)return;
- dlg.innerHTML=`<h2 style="margin:0">Résolution ${i+1} : ${fS(v)}</h2><p class="mut" style="margin:4px 0">${new Date(v.d).toLocaleString('fr-FR')}</p><div class="scr" style="font-size:.95rem">${v.scr||'Mélange non synchronisé (trop ancien)'}</div>${v.scr?`<div class="net">${net(run(solved(),parse(v.scr)))}</div>`:''}<div class="row"><button data-p="0" aria-pressed="${!v.pen}">OK</button><button data-p="2" aria-pressed="${v.pen===2}">+2</button><button data-p="-1" aria-pressed="${v.pen===-1}">DNF</button></div><div class="row"><button id="rm">Supprimer</button><button id="bx2" class="main">Fermer</button></div>`;
+ const cl=$('cl');if(cl)cl.onclick=()=>{if(C.clear){solves.filter(v=>(v.s||'')===SES.cur).forEach(v=>solvesDel.push(v.d));solves=solves.filter(v=>(v.s||'')!==SES.cur);saveS();C.clear=false;chrono()}else{C.clear=true;cl.textContent='Confirmer : tout effacer'}};
+ $('csv').onclick=async()=>{const m=$('csvm');try{await csvExport();m.textContent='Fichier CSV préparé.'}catch(e){m.textContent='Téléchargement refusé. Utilise « Copier le CSV ».'}};
+ $('csc').onclick=async()=>{const m=$('csvm');try{await navigator.clipboard.writeText(csvText());m.textContent='CSV copié. Colle-le dans un tableur.'}catch(e){m.textContent='Copie impossible dans ce navigateur.'}};
+ main.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>solveDlg(L[+b.dataset.sv],+b.dataset.sv))}
+function solveDlg(v,i){if(!v)return;
+ const sp=v.sp&&v.sp.length>1?v.sp:null,nm=(PRESETS.find(p=>p[2].length===(sp||[]).length)||PRESETS[0])[2];
+ dlg.innerHTML=`<h2 style="margin:0">Résolution ${i+1} : ${fS(v)}</h2><p class="mut" style="margin:4px 0">${new Date(v.d).toLocaleString('fr-FR')}</p>${sp?`<p style="margin:4px 0">${sp.map((x,k)=>`${nm[k]} ${f2(x-(k?sp[k-1]:0))}`).join(' · ')}</p>`:''}<div class="scr" style="font-size:.95rem">${v.scr||'Mélange non synchronisé (trop ancien)'}</div>${v.scr?`<div class="net">${net(run(solved(),parse(v.scr)))}</div>`:''}<div class="row"><button data-p="0" aria-pressed="${!v.pen}">OK</button><button data-p="2" aria-pressed="${v.pen===2}">+2</button><button data-p="-1" aria-pressed="${v.pen===-1}">DNF</button></div><div class="row"><button id="rm">Supprimer</button><button id="bx2" class="main">Fermer</button></div>`;
  dlg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{v.pen=+b.dataset.p;v.m=Date.now();saveS();dlg.close();chrono()});
- dlg.querySelector('#rm').onclick=()=>{solvesDel.push(v.d);solves.splice(i,1);saveS();dlg.close();chrono()};
+ dlg.querySelector('#rm').onclick=()=>{solvesDel.push(v.d);solves.splice(solves.indexOf(v),1);saveS();dlg.close();chrono()};
  dlg.querySelector('#bx2').onclick=()=>dlg.close();dlg.showModal()}
 
 /* --- défi du jour : même tirage pour tout le monde, d'après la date --- */
@@ -365,29 +486,94 @@ async function csRpc(fn,body){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{met
 function cloudDirty(){if(!csKey)return;csDirty=true;csStore();clearTimeout(csTimer);csTimer=setTimeout(csSync,1500)}
 function csRefresh(){const e=document.getElementById('cs-status');if(e){e.textContent=csMsg;e.style.color=csState==='err'?'var(--bad)':'var(--ok)'}}
 function csSolves(r){const del=new Set([...solvesDel,...(r.sd||[])]);solvesCl=Math.max(solvesCl,r.sc||0);solvesDel=[...del].filter(d=>d>Date.now()-15552e6);
- const m=new Map(),put=v=>{const o=m.get(v.d);if(!o)m.set(v.d,v);else{const w=(v.m||0)>(o.m||0)?v:o;w.scr=w.scr||o.scr||v.scr;m.set(v.d,w)}};
- solves.forEach(put);(r.sv||[]).forEach(a=>{const v={t:a[0],pen:a[1],d:a[2]};if(a[3])v.scr=a[3];if(a[4])v.m=a[4];put(v)});
+ const m=new Map(),put=v=>{const o=m.get(v.d);if(!o)m.set(v.d,v);else{const w=(v.m||0)>(o.m||0)?v:o;w.scr=w.scr||o.scr||v.scr;if(!w.sp)w.sp=o.sp||v.sp;if(!w.s)w.s=o.s||v.s;m.set(v.d,w)}};
+ solves.forEach(put);(r.sv||[]).forEach(a=>{const v={t:a[0],pen:a[1],d:a[2]};if(a[3])v.scr=a[3];if(a[4])v.m=a[4];if(a[5])v.s=a[5];if(a[6])v.sp=a[6];put(v)});
  solves=[...m.values()].filter(v=>v.d>solvesCl&&!del.has(v.d)).sort((a,b)=>a.d-b.d);persistS()}
 function csLog(r){const del=new Set([...tlDel,...(r.td||[])]);tlCl=Math.max(tlCl,r.tc||0);tlDel=[...del].filter(d=>d>Date.now()-15552e6);
- const m=new Map();T.log.forEach(e=>m.set(e.d,e));(r.tl||[]).forEach(a=>{if(!m.has(a[0]))m.set(a[0],{d:a[0],t:a[1],name:a[2],k:a[3]})});
- T.log=[...m.values()].filter(e=>e.d>tlCl&&!del.has(e.d)).sort((x,y)=>x.d-y.d).slice(-200);T.times=T.d?T.log.filter(e=>e.k===pid(T.d)):[];persistLog()}
+ const m=new Map();T.log.forEach(e=>m.set(e.d,e));(r.tl||[]).forEach(a=>{if(!m.has(a[0]))m.set(a[0],{d:a[0],t:a[1],name:(PIDMAP.get(a[2])||{name:''}).name,k:a[2]})});
+ T.log=[...m.values()].filter(e=>e.d>tlCl&&!del.has(e.d)).sort((x,y)=>x.d-y.d).slice(-1000);T.times=T.d?T.log.filter(e=>e.k===pid(T.d)):[];persistLog()}
+function csSes(r){(r.ss||[]).forEach(a=>{const b=SES.list.find(x=>x[0]===a[0]);if(!b)SES.list.push(a);else if(a[2]>b[2]){b[1]=a[1];b[2]=a[2];b[3]=a[3]}});if(!sesLive().some(x=>x[0]===SES.cur))SES.cur='';try{localStorage.setItem('cube-ses',JSON.stringify(SES))}catch(e){}}
+function csPers(r){const mk=(loc,rem)=>{for(const k in rem||{}){const a=rem[k],b=loc[k];if(!b||a[a.length-1]>b[b.length-1])loc[k]=a}};
+ mk(custom,r.cu);mk(notes,r.nt);mk(rev,r.rv);applyCustom();persistPers()}
 function csMerge(r){for(const d in r.done||{})for(const c in r.done[d])(defiDone[d]=defiDone[d]||{})[c]=1;for(const k in r.prog||{})prog[k]=Math.max(prog[k]||0,r.prog[k])}
 async function csSync(){if(!csKey||csBusy)return;csBusy=true;csState='sync';csMsg='Synchronisation…';csRefresh();let push=false,adopted=false;
  try{const r=await csRpc('get_sync',{k:csKey});push=csDirty;
-  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);csSolves(r);csLog(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csSolves(r);csLog(r);csT=r.t;adopted=true;
+  if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);csSes(r);csSolves(r);csLog(r);csPers(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csSes(r);csSolves(r);csLog(r);csPers(r);csT=r.t;adopted=true;
    try{localStorage.setItem('cube-prog',JSON.stringify(prog));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}}
   else if(!r)push=true;
-  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0]),sd:solvesDel,sc:solvesCl,tl:T.log.map(e=>[e.d,e.t,e.name,e.k]),td:tlDel,tc:tlCl}});csT=t}
+  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0,v.s||0,v.sp||0]),sd:solvesDel,sc:solvesCl,tl:T.log.map(e=>[e.d,e.t,e.k]),td:tlDel,tc:tlCl,cu:custom,nt:notes,rv:rev,ss:SES.list}});csT=t}
   csStore();csState='ok';csMsg='Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'}
  catch(e){if(push)csDirty=true;csStore();csState='err';csMsg='Connexion impossible ('+e.message+'). Cette synchro marche dans le fichier HTML hébergé, pas dans la version publiée sur claude.ai.'}
  csBusy=false;csRefresh();
  if(adopted&&!dlg.open&&!T.on){const h=cur();if(h==='defi')defi();else if(INTRO[h])pageList(h);else if(h==='entrainement'&&T.d)train();else if(h==='chrono'&&C.phase==='idle')chrono()}}
 if(csKey){csSync();document.addEventListener('visibilitychange',()=>{if(!document.hidden)csSync()});setInterval(()=>{if(!document.hidden)csSync()},60000)}
 /* --- navigation --- */
+/* --- statistiques --- */
+let statCat='pll';
+const catName=c=>(TABS.find(t=>t[0]===c)||[0,c])[1];
+const catOf=k=>String(k).split('|')[0];
+const dKey=t=>dayStr(new Date(t));
+function lineChart(title,days,series,unit){
+ const W=640,H=220,l=42,r=12,t=14,b=28,vals=series.flatMap(s=>s.v).filter(x=>x!==null);
+ if(!vals.length)return `<p class="mut">${esc(title)} : pas encore de données sur ${days.length} jours.</p>`;
+ const raw=Math.max(...vals)*1.1,mag=Math.pow(10,Math.floor(Math.log10(raw))),ymax=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw)||raw,n=days.length,X=i=>l+(n<2?0:i*(W-l-r)/(n-1)),Y=v=>t+(H-t-b)*(1-v/ymax);
+ let g='';for(let k=0;k<=4;k++){const v=ymax*k/4,y=Y(v);g+=`<line x1="${l}" x2="${W-r}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${l-6}" y="${y+4}" text-anchor="end" style="fill:var(--mut);font-size:11px">${+v.toFixed(2)}</text>`}
+ for(let i=0;i<n;i+=Math.max(1,Math.round(n/6))){const d=new Date(days[i]+'T12:00');g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" style="fill:var(--mut);font-size:11px">${d.getDate()}/${d.getMonth()+1}</text>`}
+ const cols=['var(--acc)','var(--wip)'];
+ series.forEach((s,si)=>{let p='',pen=false,dots='';s.v.forEach((v,i)=>{if(v===null){pen=false;return}p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true;dots+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" style="fill:${cols[si]}"><title>${days[i]} : ${f2(v)} ${unit}</title></circle>`});g+=`<path d="${p}" style="fill:none;stroke:${cols[si]};stroke-width:2"/>${dots}`});
+ const leg=series.length>1?`<div class="mut" style="font-size:.85rem">${series.map((s,i)=>`<span style="color:${cols[i]}">&#9632;</span> ${esc(s.name)}`).join('  ')}</div>`:'';
+ return `<div style="min-width:0"><b>${esc(title)}</b>${leg}<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:420px;height:auto" role="img" aria-label="${esc(title)}">${g}<text x="${l}" y="10" style="fill:var(--mut);font-size:11px">${unit}</text></svg></div></div>`}
+function lastDays(n){const o=[],t=new Date();t.setHours(12);for(let i=n-1;i>=0;i--){const x=new Date(t);x.setDate(t.getDate()-i);o.push(dayStr(x))}return o}
+function stats(){
+ const days=lastDays(30),cats=DEFICATS,log=T.log,per=c=>log.filter(e=>catOf(e.k)===c);
+ const sumRows=cats.map(c=>{const l=per(c);if(!l.length)return `<tr><td>${catName(c)}</td><td>0</td><td>-</td><td>-</td><td>-</td><td>${done(c)} / ${count(c)}</td></tr>`;
+  const by={};l.forEach(e=>(by[e.k]=by[e.k]||[]).push(e.t));const avgs=Object.values(by).map(a=>a.slice(-5).reduce((p,q)=>p+q,0)/Math.min(5,a.length));
+  return `<tr><td>${catName(c)}</td><td>${l.length}</td><td>${Object.keys(by).length}</td><td>${f2(Math.min(...l.map(e=>e.t)))}</td><td>${f2(avgs.reduce((p,q)=>p+q,0)/avgs.length)}</td><td>${done(c)} / ${count(c)}</td></tr>`}).join('');
+ const l=per(statCat),by={};l.forEach(e=>(by[e.k]=by[e.k]||[]).push(e.t));
+ const rows=Object.keys(by).map(k=>{const a=by[k],d=PIDMAP.get(k);return d?{d,n:a.length,best:Math.min(...a),avg:a.slice(-5).reduce((p,q)=>p+q,0)/Math.min(5,a.length)}:null}).filter(Boolean).sort((x,y)=>y.avg-x.avg);
+ const untried=DATA.filter(d=>d.cat===statCat&&!by[pid(d)]).length;
+ const dayAvg=(arr,get)=>days.map(dd=>{const x=arr.filter(e=>dKey(get(e).d)===dd);return x.length?x.reduce((p,q)=>p+get(q).t,0)/x.length:null});
+ const trainSeries=[{name:'Moyenne du jour',v:dayAvg(l,e=>e)}];
+ const ch=solves.filter(v=>v.pen>=0),cd=days.map(dd=>{const x=ch.filter(v=>dKey(v.d)===dd).map(eff);return x.length?{m:x.reduce((p,q)=>p+q,0)/x.length,b:Math.min(...x)}:null});
+ const chSeries=[{name:'Moyenne du jour',v:cd.map(x=>x&&x.m)},{name:'Meilleur du jour',v:cd.map(x=>x&&x.b)}];
+ const all=solves.filter(v=>v.pen>=0).map(eff);let b5=null,b12=null;const byS={};solves.forEach(v=>(byS[v.s||'']=byS[v.s||'']||[]).push(v));
+ Object.values(byS).forEach(L=>{for(let i=5;i<=L.length;i++){const x=avgN(5,i,L);if(isFinite(x)&&(b5===null||x<b5))b5=x}for(let i=12;i<=L.length;i++){const x=avgN(12,i,L);if(isFinite(x)&&(b12===null||x<b12))b12=x}});
+ const stepBlocks=PRESETS.filter(p=>p[2].length>1).map(p=>{const L=solves.filter(v=>v.sp&&v.sp.length===p[2].length&&v.pen>=0);if(!L.length)return '';
+  return `<p style="margin:6px 0"><b>${p[1]}</b> (${L.length} résolutions) : ${p[2].map((nm,k)=>`${nm} ${f2(L.reduce((s,v)=>s+v.sp[k]-(k?v.sp[k-1]:0),0)/L.length)}`).join(' · ')}</p>`}).join('');
+ main.innerHTML=`<h2>Statistiques</h2><p>Tout est calculé à partir de tes essais d'entraînement (${log.length} enregistrés, les 1000 derniers) et de tes temps de chrono.</p>
+ <div class="panel"><b>Records chrono</b><div class="stats">${stat('Meilleur temps',all.length?f2(Math.min(...all)):'-')}${stat('Meilleure moy. de 5',b5===null?'-':f2(b5))}${stat('Meilleure moy. de 12',b12===null?'-':f2(b12))}${stat('Résolutions',solves.length)}</div>${stepBlocks?`<div style="margin-top:8px"><span class="mut">Moyenne par étape</span>${stepBlocks}</div>`:''}</div>
+ <div class="panel"><b>Par catégorie</b><div style="overflow-x:auto"><table class="stt"><thead><tr><th>Catégorie</th><th>Essais</th><th>Cas essayés</th><th>Meilleur</th><th>Moyenne des cas</th><th>Maîtrisés</th></tr></thead><tbody>${sumRows}</tbody></table></div></div>
+ <div class="panel"><div class="tools"><label>Cas d'une catégorie <select id="stc" aria-label="Catégorie">${cats.map(c=>`<option value="${c}"${c===statCat?' selected':''}>${catName(c)}</option>`).join('')}</select></label></div>
+ ${rows.length?`<p class="mut">Du plus lent au plus rapide (moyenne des 5 derniers essais). ${untried} cas jamais essayé${untried>1?'s':''}. Le mode « Points faibles » de l'entraînement les travaille en priorité.</p><div style="overflow-x:auto"><table class="stt"><thead><tr><th>Cas</th><th>Essais</th><th>Meilleur</th><th>Moyenne</th><th>Statut</th></tr></thead><tbody>${rows.slice(0,80).map(x=>`<tr><td><button data-si="${x.d.i}" class="lnk">${esc(x.d.name)}</button></td><td>${x.n}</td><td>${f2(x.best)}</td><td>${f2(x.avg)}</td><td>${STN[prog[pid(x.d)]||0]}</td></tr>`).join('')}</tbody></table></div>${rows.length>80?`<p class="mut">${rows.length-80} cas plus rapides non affichés.</p>`:''}`:`<p class="mut">Aucun essai dans cette catégorie. Lance des essais dans l'onglet Entraînement.</p>`}</div>
+ <div class="panel">${lineChart('Entraînement : '+catName(statCat)+', moyenne par jour (30 jours)',days,trainSeries,'s')}</div>
+ <div class="panel">${lineChart('Chrono : temps par jour (30 jours)',days,chSeries,'s')}</div>`;
+ document.getElementById('stc').onchange=e=>{statCat=e.target.value;stats()};
+ main.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>{const d=DATA[+b.dataset.si];open_(d.name,d.algs,d.view,caseOf(d.alg),d)})}
+/* --- quiz de reconnaissance --- */
+const QB=LS('cube-quiz-best',{});
+const Q={cat:'pll',scope:'all',d:null,opts:[],ans:null,score:0,tot:0,streak:0,auf:''};
+function quizNext(){let p=DATA.filter(d=>d.cat===Q.cat&&(Q.scope==='all'||(Q.scope==='fav'?isFav(d):(prog[pid(d)]||0)===1)));
+ if(!p.length){Q.d=null;return}
+ let d;do{d=p[Math.random()*p.length|0]}while(p.length>1&&Q.d&&d===Q.d);
+ const same=DATA.filter(x=>x.cat===d.cat&&x!==d&&x.name!==d.name),near=same.filter(x=>x.group===d.group).sort(()=>Math.random()-.5),far=same.filter(x=>x.group!==d.group).sort(()=>Math.random()-.5);
+ const o=[d,...near.concat(far).filter((x,i,a)=>a.findIndex(y=>y.name===x.name)===i).slice(0,3)].sort(()=>Math.random()-.5);
+ Q.d=d;Q.opts=o;Q.ans=null;Q.auf=d.cat==='f2l'?'':['','U',"U'",'U2'][Math.random()*4|0]}
+function quiz(){const d=Q.d,bk=Q.cat;
+ if(!d||d.cat!==Q.cat)quizNext();
+ const best=QB[Q.cat]||0,dd=Q.d,st=dd?(Q.auf?normalize(run(caseOf(dd.alg),parse(Q.auf))):caseOf(dd.alg)):null;
+ main.innerHTML=`<h2>Quiz : reconnais le cas</h2><p>Un schéma s'affiche, choisis le bon nom. Le cas peut être tourné d'un quart de tour de U.</p>
+ <div class="tools"><select id="qc" aria-label="Catégorie">${DEFICATS.map(c=>`<option value="${c}"${c===Q.cat?' selected':''}>${catName(c)}</option>`).join('')}</select><select id="qs" aria-label="Cas proposés"><option value="all"${Q.scope==='all'?' selected':''}>Tous les cas</option><option value="1"${Q.scope==='1'?' selected':''}>Seulement « En cours »</option><option value="fav"${Q.scope==='fav'?' selected':''}>Seulement mes favoris</option></select></div>
+ <p class="mut">Score : ${Q.score} / ${Q.tot}. Série en cours : ${Q.streak}. Meilleure série dans cette catégorie : ${best}.</p>
+ ${dd?`<div class="panel center"><div class="big">${draw(st,dd.view)}</div><div class="row" role="group" aria-label="Réponses" style="flex-wrap:wrap;justify-content:center">${Q.opts.map((o,i)=>`<button data-qo="${i}"${Q.ans!==null?' disabled':''} aria-pressed="${Q.ans===i}" style="${Q.ans!==null&&o===dd?'outline:2px solid var(--ok)':''}">${esc(o.name)}</button>`).join('')}</div>
+ ${Q.ans!==null?`<p role="status" style="margin:10px 0"><b style="color:${Q.opts[Q.ans]===dd?'var(--ok)':'var(--bad)'}">${Q.opts[Q.ans]===dd?'Bonne réponse.':'Raté.'}</b> C'était <b>${esc(dd.name)}</b> (${esc(dd.group)}).<br><code>${esc(dd.algs[0])}</code></p><div class="row"><button id="qn" class="main">Cas suivant</button></div>`:''}</div>`:'<div class="panel">Aucun cas dans cette sélection. Marque des favoris ou des cas « En cours », ou choisis « Tous les cas ».</div>'}`;
+ document.getElementById('qc').onchange=e=>{Q.cat=e.target.value;Q.d=null;Q.score=Q.tot=Q.streak=0;quiz()};
+ document.getElementById('qs').onchange=e=>{Q.scope=e.target.value;Q.d=null;quiz()};
+ main.querySelectorAll('[data-qo]').forEach(b=>b.onclick=()=>{if(Q.ans!==null)return;Q.ans=+b.dataset.qo;Q.tot++;if(Q.opts[Q.ans]===Q.d){Q.score++;Q.streak++;if(Q.streak>(QB[Q.cat]||0)){QB[Q.cat]=Q.streak;try{localStorage.setItem('cube-quiz-best',JSON.stringify(QB))}catch(e){}}}else Q.streak=0;quiz()});
+ const qn=document.getElementById('qn');if(qn)qn.onclick=()=>{quizNext();quiz()}}
 const cur=()=>TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
 function route(){const h=cur();resetChrono();if(T.on){clearInterval(tick);T.on=false}if(dlg.open)dlg.close();query='';
  document.getElementById('nav').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===h}">${n}</button>`).join('');
- if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='defi')defi();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
+ if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='defi')defi();else if(h==='stats')stats();else if(h==='quiz')quiz();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
 document.getElementById('nav').onclick=e=>{const k=e.target.dataset.t;if(k){location.hash=k}};
 main.onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.z){zset=b.dataset.z;query='';pageList('zbll')}
