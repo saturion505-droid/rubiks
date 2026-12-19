@@ -151,7 +151,7 @@ function checkAlg(d,alg){const ms=parse(alg);if(!ms.length||!ms.every(m=>TOK.tes
  return{ok:false}}
 /* --- pages --- */
 const main=document.getElementById('main'),dlg=document.getElementById('dlg');
-const TABS=[['accueil','Accueil'],['notation','Notation'],['debutant','Débutant'],['2look','2-Look'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['coll','COLL'],['ollcp','OLLCP'],['zbll','ZBLL'],['zbls','ZBLS'],['vls','VLS'],['cmll','CMLL (Roux)'],['entrainement','Entraînement'],['stats','Statistiques'],['quiz','Quiz'],['defi','Défi du jour'],['chrono','Chrono'],['synchro','Discord']];
+const TABS=[['accueil','Accueil'],['notation','Notation'],['debutant','Débutant'],['2look','2-Look'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['coll','COLL'],['ollcp','OLLCP'],['zbll','ZBLL'],['zbls','ZBLS'],['vls','VLS'],['cmll','CMLL (Roux)'],['entrainement','Entraînement'],['seance','Séance'],['stats','Statistiques'],['quiz','Quiz'],['defi','Défi du jour'],['chrono','Chrono'],['duel','Duel'],['synchro','Discord']];
 const count=c=>DATA.filter(d=>d.cat===c).length;
 const done=c=>DATA.filter(d=>d.cat===c&&prog[pid(d)]===2).length;
 const INTRO={'2look':["OLL et PLL en deux étapes","La version courte pour débuter la méthode CFOP : peu d'algorithmes, à apprendre avant les 57 OLL et 21 PLL."],
@@ -184,7 +184,7 @@ function pageList(cat){
  const gs=document.getElementById('gs');if(gs)gs.onchange=()=>{gsel[cat]=gs.value;query='';pageList(cat)};
  const fo=document.getElementById('fo');fo.onchange=e=>{favOnly=e.target.checked;e.target.blur();document.getElementById('list').innerHTML=listing(cat)};
  const q=document.getElementById('q');q.value=query;q.oninput=()=>{query=q.value;document.getElementById('list').innerHTML=listing(cat)}}
-function home_(){const D={notation:'Lire R, U, F, M, x, y',debutant:'Résoudre le cube couche par couche','2look':'16 algorithmes pour la dernière couche',f2l:'41 cas',oll:'57 cas',pll:'21 cas',zbll:'472 cas, plus les PLL',coll:'42 cas : coins, arêtes orientées',ollcp:'331 cas : OLL avec les coins placés',zbls:'305 cas : dernière paire et arêtes',vls:'509 cas : dernière paire et coins',cmll:'42 cas : coins de la méthode Roux',entrainement:'Mélange, chrono et solution',defi:'Un cas du jour par catégorie, le même pour tous',stats:'Cas lents, moyennes, courbes et records',quiz:'Reconnais le cas à partir du schéma',chrono:'Mélanges aléatoires et chronomètre',synchro:'Copier ta progression entre le site et le bot'};
+function home_(){const D={notation:'Lire R, U, F, M, x, y',debutant:'Résoudre le cube couche par couche','2look':'16 algorithmes pour la dernière couche',f2l:'41 cas',oll:'57 cas',pll:'21 cas',zbll:'472 cas, plus les PLL',coll:'42 cas : coins, arêtes orientées',ollcp:'331 cas : OLL avec les coins placés',zbls:'305 cas : dernière paire et arêtes',vls:'509 cas : dernière paire et coins',cmll:'42 cas : coins de la méthode Roux',entrainement:'Mélange, chrono et solution',defi:'Un cas du jour par catégorie, le même pour tous',seance:'Une série de cas choisie pour toi : révisions, points faibles',duel:'Même mélange pour deux, le plus rapide gagne',stats:'Cas lents, moyennes, courbes et records',quiz:'Reconnais le cas à partir du schéma',chrono:'Mélanges aléatoires et chronomètre',synchro:'Copier ta progression entre le site et le bot'};
  main.innerHTML=`<h2>Par où commencer ?</h2><p>Suis les catégories dans l'ordre : notation, méthode débutant, 2-Look, F2L, puis PLL et OLL complets. COLL, OLLCP, ZBLL, ZBLS, VLS et CMLL (méthode Roux) sont des ensembles avancés. Chaque cas propose plusieurs algorithmes quand il en existe.</p><div class="grid">${TABS.slice(1).map(([k,n])=>`<a href="#${k}" style="color:inherit;text-decoration:none"><div class="panel" style="margin:0;height:100%"><b>${n}</b><div class="mut">${D[k]}</div>${count(k)?`<div class="mut">${done(k)} / ${count(k)} maîtrisés</div>`:''}</div></a>`).join('')}</div><p class="mut">Ta progression reste enregistrée dans ce navigateur. Les schémas supposent le jaune en haut et le vert devant.</p>`}
 const NOTA=[['R','face droite'],['L','face gauche'],['U','face du haut'],['D','face du bas'],['F','face avant'],['B','face arrière'],['r','deux couches à droite (aussi Rw)'],['f','deux couches devant'],['M','tranche du milieu, sens de L'],['E','tranche horizontale, sens de D'],['S','tranche debout, sens de F'],['x','tout le cube, sens de R'],['y','tout le cube, sens de U'],['z','tout le cube, sens de F']];
 function notation(){main.innerHTML=`<h2>La notation</h2><p>Une lettre seule est un quart de tour dans le sens des aiguilles d'une montre, en regardant la face concernée. Avec une apostrophe (R'), on tourne dans l'autre sens. Avec un 2 (R2), on fait un demi-tour. Touche une carte pour voir le mouvement.</p><div class="grid">${NOTA.map(([m,t])=>`<button class="case" data-n="${m}">${iso(run(solved(),parse(m)),'full')}<div><b>${m}</b>${t}</div></button>`).join('')}</div>`}
@@ -233,9 +233,15 @@ function Cube3D(start,view,ms0){
  return S}
 const HTML3D=`<canvas id="c3" width="640" height="640" role="img" aria-label="Animation 3D du cube" style="display:block;width:100%;max-width:300px;aspect-ratio:1;margin:8px auto"></canvas><div class="row"><button id="p3" class="main">Lecture</button><button id="r3">Recommencer</button><button id="v3">Tourner la vue</button><select id="s3" aria-label="Vitesse"><option value="0.5">Lent</option><option value="1">Normal</option><option value="2">Rapide</option></select></div>`;
 function open_(title,algs,view,start,d){
- algs=[].concat(algs);let ai=0,n=0,det=false,msg='';const isoView=['f2l','zbls','vls'].includes(view)?view:'full';
+ algs=[].concat(algs);let ai=0,n=0,det=false,msg='',cmpI=-1,cmpT0=0,cmpIv=0,cdet=false;const isoView=['f2l','zbls','vls'].includes(view)?view:'full';
  const A3=Cube3D(start,isoView,parse(algs[0]));
- dlg.addEventListener('close',()=>A3.stop(),{once:true});
+ dlg.addEventListener('close',()=>{A3.stop();clearInterval(cmpIv)},{once:true});
+  function cmpHtml(){const rec=CMP[pid(d)]||{},st=d.algs.map(a=>{const l=rec[a]||[];return{a,l,avg:l.length?l.slice(-5).reduce((x,y)=>x+y,0)/Math.min(5,l.length):null,best:l.length?Math.min(...l):null}}),tr=st.filter(x=>x.avg!==null),bA=tr.slice().sort((x,y)=>x.avg-y.avg)[0];
+   return `<details id="cmpd"${cdet?' open':''}><summary>Comparer mes algorithmes</summary><p class="mut">Appuie sur « Chrono » avant d'exécuter un algorithme, puis sur « Stop » à la fin. ${tr.length>1?`Le plus rapide pour toi : <b>${esc(bA.a)}</b>.`:''}</p>${st.map((x,i)=>`<div class="row" style="align-items:center"><code>${esc(x.a)}</code><span class="mut">${x.l.length?`moy. 5 : ${f2(x.avg)} · meilleur : ${f2(x.best)} · ${x.l.length} essai${x.l.length>1?'s':''}`:'pas encore d\'essai'}</span><button data-cb="${i}">${cmpI===i?'Stop':'Chrono'}</button><span id="cbt${i}"></span></div>`).join('')}</details>`}
+  function bindCmp(){const dt=dlg.querySelector('#cmpd');dt.ontoggle=()=>{cdet=dt.open};
+   dlg.querySelectorAll('[data-cb]').forEach(b=>b.onclick=()=>{const i=+b.dataset.cb;clearInterval(cmpIv);
+    if(cmpI===i){const t=(performance.now()-cmpT0)/1000,a=d.algs[i],r=CMP[pid(d)]=CMP[pid(d)]||{};(r[a]=r[a]||[]).push(+t.toFixed(2));r[a]=r[a].slice(-20);cmpSave();cmpI=-1;cdet=true;paint();return}
+    cmpI=i;cmpT0=performance.now();cdet=true;paint();cmpIv=setInterval(()=>{const e2=dlg.querySelector('#cbt'+i);if(e2)e2.textContent=f2((performance.now()-cmpT0)/1000)},50)})}
  function paint(){const ms=parse(algs[ai]),note=d?noteOf(d):'',fav=d?isFav(d):false;
   dlg.innerHTML=`<h2 style="margin:0">${title}</h2>${d&&!['f2l','zbls','vls'].includes(view)?draw(start,view):''}${iso(run(start,ms.slice(0,n)),isoView)}${algs.length>1?`<div class="row">${algs.map((a,i)=>`<button data-a="${i}" aria-pressed="${i===ai}">${i===0&&d&&d.mine?'Mon algo':'Algo '+(i+1)} · ${parse(a).length}</button>`).join('')}</div>`:''}<div class="center alg">${ms.map((m,i)=>`<span class="mv${i===n-1?' cur':''}">${m.join('')}</span>`).join('')}</div><div class="row"><button id="b0">Début</button><button id="bp">Précédent</button><button id="bn" class="main">Suivant</button></div>${HTML3D}${d?`<p class="mut center">Mise en place depuis un cube résolu :<br><code>${str(inv(ms))}</code></p><div class="row">${STN.map((t,i)=>`<button data-s="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div><details${det||d.mine||note||fav?' open':''} style="margin:8px 0"><summary>Mon algo, note et favori</summary><div class="row"><button id="fv" aria-pressed="${fav}">${fav?'★ Favori':'☆ Favori'}</button></div><label class="mut" for="nt">Note</label><textarea id="nt" rows="2" placeholder="Une astuce, un piège, un doigté…">${esc(note)}</textarea><div class="row"><button id="nts">Enregistrer la note</button></div><label class="mut" for="cu">Mon algorithme</label><input id="cu" style="width:100%" value="${esc(d.mine)}" placeholder="Par exemple R U R' U'" autocomplete="off" spellcheck="false"><div class="row"><button id="cus">Enregistrer mon algo</button><button id="cur">Retirer</button></div><div id="cum" role="status" class="mut"></div></details>`:''}<div class="row"><button id="bx">Fermer</button></div>`;
   const $=i=>dlg.querySelector('#'+i);
@@ -245,7 +251,7 @@ function open_(title,algs,view,start,d){
   A3.ui=()=>{const p=dlg.querySelector('#p3');if(p)p.textContent=A3.playing?'Pause':(A3.i>0&&A3.i<A3.ms.length?'Reprendre':'Lecture')};
   A3.attach($('c3'));A3.ui();
   $('p3').onclick=()=>{A3.playing?A3.pause():A3.play()};$('r3').onclick=()=>A3.reset();$('v3').onclick=()=>A3.flipView();$('s3').value=String(A3.speed);$('s3').onchange=e=>{A3.speed=+e.target.value};
-  if(d){const dt=dlg.querySelector('details');dt.ontoggle=()=>{det=dt.open};
+  if(d){const dt=dlg.querySelector('details');dt.ontoggle=()=>{det=dt.open};dt.insertAdjacentHTML('afterend',cmpHtml());bindCmp();
    $('fv').onclick=()=>{setNote(d,noteOf(d),!isFav(d));det=true;paint()};
    $('nts').onclick=()=>{setNote(d,$('nt').value.trim(),isFav(d));det=true;msg='Note enregistrée.';paint()};
    $('cus').onclick=()=>{const a=$('cu').value.trim().replace(/\s+/g,' ');det=true;if(!a){msg='Saisis un algorithme.';paint();return}
@@ -287,7 +293,7 @@ function revCheck(){const d=T.d;if(!d||T.auto||(prog[pid(d)]||0)!==2)return;cons
  if(T.mode==='rev'&&g.on&&T.last>g.sec*1.5){rev[k]=[0,Date.now()+864e5,Date.now()];prog[k]=1;T.auto={prev:2,name:d.name,t:T.last,demote:true};save()}
  else{const box=Math.min(r[0]+1,REVD.length-1);rev[k]=[box,Date.now()+REVD[box]*864e5,Date.now()]}
  persSave()}
-function next(){const p=pool();T.show=false;T.last=null;T.auto=null;if(!p.length){T.d=null;T.times=[];return}
+function next(){const p=pool();T.prev=null;T.show=false;T.last=null;T.auto=null;if(!p.length){T.d=null;T.times=[];return}
  let d=p.find(c=>c.i===T.pick);if(!d){T.pick=null;do d=pickFrom(p);while(p.length>1&&d===T.d)}T.d=d;T.times=T.log.filter(e=>e.k===pid(d));
  const auf=()=>['','U',"U'",'U2'][Math.random()*4|0];
  T.scr=(auf()+' '+str(inv(parse(d.alg)))+' '+(['f2l'].includes(d.cat)?'':auf())).trim()}
@@ -299,8 +305,9 @@ const saveG=()=>{try{localStorage.setItem('cube-goal',JSON.stringify(G))}catch(e
 function goalCheck(){const g=goalOf(T.cat);if(!g.on||!T.d)return;
  const k=pid(T.d);if(T.last<g.sec){T.sk[k]=(T.sk[k]||0)+1;const st=prog[k]||0;if(T.sk[k]>=g.n&&st<2){T.auto={prev:st,name:T.d.name,t:T.last};prog[pid(T.d)]=2;save()}}else T.sk[k]=0}
 function train(){const groups=[...new Set(DATA.filter(d=>d.cat===T.cat).map(d=>d.group))];const d=T.d;
- main.innerHTML=`<h2>Entraînement</h2><p>Applique le mélange à un cube résolu, puis lance le chrono et résous le cas. Barre d'espace ou toucher le chrono pour démarrer et arrêter.</p><div class="tools"><select id="sc" aria-label="Catégorie">${['2look','f2l','oll','pll','coll','ollcp','zbll','zbls','vls','cmll'].map(c=>`<option value="${c}"${c===T.cat?' selected':''}>${TABS.find(t=>t[0]===c)[1]}</option>`).join('')}</select><select id="sg" aria-label="Groupe"><option value="all">Tous les groupes</option>${groups.map(g=>`<option${g===T.sub?' selected':''}>${g}</option>`).join('')}</select><select id="sk" aria-label="Cas"><option value="">Cas aléatoire</option>${pool().map(c=>`<option value="${c.i}"${c.i===T.pick?' selected':''}>${c.name} : ${c.alg}</option>`).join('')}</select><select id="sm" aria-label="Statut des cas"><option value="all"${T.mode==='all'?' selected':''}>Tous les cas (${stCount('all')})</option><option value="1"${T.mode==='1'?' selected':''}>Seulement « En cours » (${stCount('1')})</option><option value="2"${T.mode==='2'?' selected':''}>Seulement « Maîtrisé » (${stCount('2')})</option><option value="0"${T.mode==='0'?' selected':''}>Seulement « À apprendre » (${stCount('0')})</option><option value="fav"${T.mode==='fav'?' selected':''}>Seulement mes favoris (${stCount('fav')})</option><option value="weak"${T.mode==='weak'?' selected':''}>Points faibles (cas lents en priorité) (${stCount('weak')})</option><option value="rev"${T.mode==='rev'?' selected':''}>Révision : maîtrisés à revoir (${revCount()})</option></select></div>${(g=>`<div class="row"><label><input type="checkbox" id="ga"${g.on?' checked':''}> Passer un cas en « Maîtrisé » si je fais moins de <input type="number" id="gt" min="0.5" step="0.5" value="${g.sec}" style="width:5em" aria-label="Objectif en secondes"> s,</label><label><select id="gn" aria-label="Nombre de fois de suite">${[1,2,3,5].map(n=>`<option value="${n}"${n===g.n?' selected':''}>${n} fois de suite</option>`).join('')}</select></label></div>`)(goalOf(T.cat))}${d?`<div class="panel center"><div><b>${d.name}</b></div><div class="mut">${d.group}</div><div class="mut">Mélange</div><code style="font-size:1.05rem">${T.scr}</code><div class="big">${draw(normalize(run(solved(),parse(T.scr))),d.view)}</div><div class="timer" id="tm" role="button" tabindex="0" aria-label="Chronomètre">${T.last===null?'0.00 s':fmt(T.last)}</div><div class="row" role="group" aria-label="Statut du cas">${STN.map((t,i)=>`<button data-ts="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div>${T.auto?`<p class="center" role="status" style="color:var(--ok)"><b>${T.auto.demote?`Trop lent (${fmt(T.auto.t)}) : ${T.auto.name} repasse en « En cours ».`:`Objectif atteint (${fmt(T.auto.t)}) : ${T.auto.name} est passé en Maîtrisé.`}</b> <button id="undo">Annuler</button></p>`:''}<div class="row"><button id="sh">${T.show?'Masquer':'Voir'} la solution</button><button id="nx" class="main">${T.pick===null?'Cas suivant':'Nouveau mélange'}</button></div>${T.show?`<p class="center"><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}</div>`:'<div class="panel">Aucun cas dans cette sélection. Marque des cas « En cours » ou « Maîtrisé » (ici ou dans leur onglet), ou change le filtre de statut.</div>'}${T.times.length?`${goalOf(T.cat).on&&T.d&&T.times.length?`<p class="mut">Sous ${goalOf(T.cat).sec} s : ${Math.min(T.sk[pid(T.d)]||0,goalOf(T.cat).n)} / ${goalOf(T.cat).n} de suite pour ce cas.</p>`:''}<p class="mut">Essais : ${T.times.length}. Moyenne : ${fmt(tt().reduce((a,b)=>a+b)/T.times.length)}. Meilleur : ${fmt(Math.min(...tt()))}.</p>`:''}${logHtml()}`;
+ main.innerHTML=`<h2>Entraînement</h2><p>Applique le mélange à un cube résolu, puis lance le chrono et résous le cas. Barre d'espace ou toucher le chrono pour démarrer et arrêter. Raccourcis : N pour le cas suivant, S pour la solution, 1, 2 et 3 pour le statut.</p><div class="tools"><select id="sc" aria-label="Catégorie">${['2look','f2l','oll','pll','coll','ollcp','zbll','zbls','vls','cmll'].map(c=>`<option value="${c}"${c===T.cat?' selected':''}>${TABS.find(t=>t[0]===c)[1]}</option>`).join('')}</select><select id="sg" aria-label="Groupe"><option value="all">Tous les groupes</option>${groups.map(g=>`<option${g===T.sub?' selected':''}>${g}</option>`).join('')}</select><select id="sk" aria-label="Cas"><option value="">Cas aléatoire</option>${pool().map(c=>`<option value="${c.i}"${c.i===T.pick?' selected':''}>${c.name} : ${c.alg}</option>`).join('')}</select><select id="sm" aria-label="Statut des cas"><option value="all"${T.mode==='all'?' selected':''}>Tous les cas (${stCount('all')})</option><option value="1"${T.mode==='1'?' selected':''}>Seulement « En cours » (${stCount('1')})</option><option value="2"${T.mode==='2'?' selected':''}>Seulement « Maîtrisé » (${stCount('2')})</option><option value="0"${T.mode==='0'?' selected':''}>Seulement « À apprendre » (${stCount('0')})</option><option value="fav"${T.mode==='fav'?' selected':''}>Seulement mes favoris (${stCount('fav')})</option><option value="weak"${T.mode==='weak'?' selected':''}>Points faibles (cas lents en priorité) (${stCount('weak')})</option><option value="rev"${T.mode==='rev'?' selected':''}>Révision : maîtrisés à revoir (${revCount()})</option></select></div>${(g=>`<div class="row"><label><input type="checkbox" id="ga"${g.on?' checked':''}> Passer un cas en « Maîtrisé » si je fais moins de <input type="number" id="gt" min="0.5" step="0.5" value="${g.sec}" style="width:5em" aria-label="Objectif en secondes"> s,</label><label><select id="gn" aria-label="Nombre de fois de suite">${[1,2,3,5].map(n=>`<option value="${n}"${n===g.n?' selected':''}>${n} fois de suite</option>`).join('')}</select></label><label><input type="checkbox" id="au"${autoNext?' checked':''}> Cas suivant automatique</label></div>`)(goalOf(T.cat))}${d?`<div class="panel center"><div><b>${d.name}</b></div><div class="mut">${d.group}</div><div class="mut">Mélange</div><code style="font-size:1.05rem">${T.scr}</code><div class="big">${draw(normalize(run(solved(),parse(T.scr))),d.view)}</div><div class="timer" id="tm" role="button" tabindex="0" aria-label="Chronomètre">${T.last===null?'0.00 s':fmt(T.last)}</div>${T.prev!=null?`<div class="mut">Essai précédent : ${fmt(T.prev)}</div>`:''}<div class="row" role="group" aria-label="Statut du cas">${STN.map((t,i)=>`<button data-ts="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div>${T.auto?`<p class="center" role="status" style="color:var(--ok)"><b>${T.auto.demote?`Trop lent (${fmt(T.auto.t)}) : ${T.auto.name} repasse en « En cours ».`:`Objectif atteint (${fmt(T.auto.t)}) : ${T.auto.name} est passé en Maîtrisé.`}</b> <button id="undo">Annuler</button></p>`:''}<div class="row"><button id="sh">${T.show?'Masquer':'Voir'} la solution</button><button id="nx" class="main">${T.pick===null?'Cas suivant':'Nouveau mélange'}</button></div>${T.show?`<p class="center"><b>${d.name}</b><br>${d.algs.map(a=>`<code>${a}</code>`).join('<br>')}<br><span class="mut">Un tour de U peut être nécessaire avant ou après.</span></p>`:''}</div>`:'<div class="panel">Aucun cas dans cette sélection. Marque des cas « En cours » ou « Maîtrisé » (ici ou dans leur onglet), ou change le filtre de statut.</div>'}${T.times.length?`${goalOf(T.cat).on&&T.d&&T.times.length?`<p class="mut">Sous ${goalOf(T.cat).sec} s : ${Math.min(T.sk[pid(T.d)]||0,goalOf(T.cat).n)} / ${goalOf(T.cat).n} de suite pour ce cas.</p>`:''}<p class="mut">Essais : ${T.times.length}. Moyenne : ${fmt(tt().reduce((a,b)=>a+b)/T.times.length)}. Meilleur : ${fmt(Math.min(...tt()))}.</p>`:''}${logHtml()}`;
  const $=i=>document.getElementById(i);
+ $('au').onchange=e=>{autoNext=e.target.checked;try{localStorage.setItem('cube-autonext',autoNext?'1':'0')}catch(x){}e.target.blur()};
  $('sc').onchange=e=>{T.cat=e.target.value;T.sub='all';T.pick=null;T.times=[];next();train()};
  {const g=goalOf(T.cat);$('ga').onchange=e=>{g.on=e.target.checked;T.sk={};saveG();train()};$('gt').onchange=e=>{g.sec=Math.max(.5,+e.target.value||g.sec);T.sk={};saveG();train()};$('gn').onchange=e=>{g.n=+e.target.value;T.sk={};saveG();train()}}
  const un=document.getElementById('undo');if(un)un.onclick=()=>{prog[pid(d)]=T.auto.prev;save();T.auto=null;T.sk[pid(d)]=0;train()};
@@ -311,7 +318,7 @@ function train(){const groups=[...new Set(DATA.filter(d=>d.cat===T.cat).map(d=>d
  main.querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{stop();prog[pid(d)]=+b.dataset.ts;save();train()});
  $('sk').onchange=e=>{stop();T.pick=e.target.value===''?null:+e.target.value;next();train()};
  if(d){$('sh').onclick=()=>{stop();T.show=!T.show;train()};$('nx').onclick=()=>{stop();next();train()};$('tm').onpointerdown=toggle}}
-function toggle(){const el=document.getElementById('tm');if(!el)return;if(T.on){stop();train()}else{T.on=true;T.t0=performance.now();tick=setInterval(()=>el.textContent=fmt((performance.now()-T.t0)/1000),30)}}
+function toggle(){const el=document.getElementById('tm');if(!el)return;if(T.on){stop();const lt=T.last;if(autoNext&&!T.auto){next();T.prev=lt}train()}else{T.on=true;T.t0=performance.now();tick=setInterval(()=>el.textContent=fmt((performance.now()-T.t0)/1000),30)}}
 function stop(){if(!T.on)return;clearInterval(tick);T.on=false;T.last=(performance.now()-T.t0)/1000;const en={t:T.last,name:T.d?T.d.name:'',k:T.d?pid(T.d):'',d:Date.now()+Math.random()};T.times.push(en);T.log.push(en);saveLog();goalCheck();revCheck()}
 addEventListener('keydown',e=>{if(e.code==='Space'&&cur()==='entrainement'&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)toggle()}});
 
@@ -330,7 +337,7 @@ const C={sp:[],sm:null,scr:'',hist:[],hi:-1,phase:'idle',swallow:false,t0:0,i0:0
 const eff=v=>v.pen<0?Infinity:v.t+(v.pen||0);
 const f2=x=>{if(!isFinite(x))return 'DNF';if(x>=60){const m=Math.floor(x/60);return m+':'+(x-m*60).toFixed(2).padStart(5,'0')}return x.toFixed(2)};
 const fS=v=>v.pen<0?'DNF':f2(eff(v))+(v.pen>0?'+':'');
-function avgN(n,end,L){L=L||sv();if(end===undefined)end=L.length;if(end<n)return null;const a=L.slice(end-n,end).map(eff).sort((x,y)=>x-y);const m=a.slice(1,n-1);if(m.some(x=>!isFinite(x)))return Infinity;return m.reduce((p,q)=>p+q,0)/m.length}
+function avgN(n,end,L){L=L||sv();if(end===undefined)end=L.length;if(end<n)return null;const a=L.slice(end-n,end).map(eff).sort((x,y)=>x-y);const tr=Math.ceil(n*.05),m=a.slice(tr,n-tr);if(m.some(x=>!isFinite(x)))return Infinity;return m.reduce((p,q)=>p+q,0)/m.length}
 function newScr(){C.scr=genScr();C.hist.push(C.scr);C.hi=C.hist.length-1;if(C.hist.length>50){C.hist.shift();C.hi--}}
 function resetChrono(){clearInterval(C.iv);clearTimeout(C.to);C.phase='idle';C.inspOn=false;C.swallow=false}
 function paintT(txt){const el=document.getElementById('tb');if(!el)return;
@@ -384,11 +391,12 @@ function chrono(){
  <div class="row"><label><input type="checkbox" id="ins"${insp?' checked':''}> Inspection de 15 secondes</label><label>Étapes <select id="stm" aria-label="Mode par étapes">${PRESETS.map(p=>`<option value="${p[0]}"${p[0]===stepId?' selected':''}>${p[1]}${p[2].length>1?' : '+p[2].join(', '):''}</option>`).join('')}</select></label></div>
  </div><div>
  <div class="panel"><div class="row"><label>Session <select id="ses" aria-label="Session">${sesLive().map(s=>`<option value="${esc(s[0])}"${s[0]===SES.cur?' selected':''}>${esc(s[1])}</option>`).join('')}</select></label><button id="sa">Nouvelle</button><button id="sr">Renommer</button>${SES.cur?'<button id="sd">Supprimer</button>':''}</div>${sesRow}</div>
- <div class="panel"><div class="stats">${stat('Dernier',last?fS(last):'-')}${stat('Meilleur',cf(best))}${stat('Moyenne de 5',a5===null?'-':cf(a5))}${stat('Moyenne de 12',a12===null?'-':cf(a12))}${stat('Meilleure moy. de 5',cf(ba5))}${stat('Moyenne session',cf(mean))}</div><p class="mut" style="margin:10px 0 0">${L.length} résolution${L.length>1?'s':''}. Moyenne de 5 : sans le meilleur ni le pire temps.</p></div>
+ <div class="panel"><div class="stats">${stat('Dernier',last?fS(last):'-')}${stat('Meilleur',cf(best))}${stat('Moyenne de 5',a5===null?'-':cf(a5))}${stat('Moyenne de 12',a12===null?'-':cf(a12))}${L.length>=50?stat('Moyenne de 50',cf(avgN(50))):''}${L.length>=100?stat('Moyenne de 100',cf(avgN(100))):''}${stat('Meilleure moy. de 5',cf(ba5))}${stat('Moyenne session',cf(mean))}</div><p class="mut" style="margin:10px 0 0">${L.length} résolution${L.length>1?'s':''}. Moyenne de 5 : sans le meilleur ni le pire temps.</p></div>
+${L.length>=2?`<div class="panel">${lineChart('Session : les '+Math.min(50,L.length)+' derniers temps',L.slice(-50).map((v,i)=>String(L.length-Math.min(50,L.length)+i+1)),[{name:'Temps',v:L.slice(-50).map(v=>v.pen<0?null:eff(v))},{name:'Moyenne de 5',v:L.slice(-50).map((v,i)=>{const x=avgN(5,L.length-Math.min(50,L.length)+i+1);return x!==null&&isFinite(x)?x:null})}],'s')}</div>`:''}
  <div class="panel"><b>Historique</b><div class="sv" style="margin-top:8px">${L.length?L.map((v,i)=>`<button data-sv="${i}" title="Résolution ${i+1}">${fS(v)}</button>`).reverse().join(''):'<span class="mut">Aucun temps pour le moment.</span>'}</div>${L.length?`<div class="row"><button id="cl">${C.clear?'Confirmer : tout effacer':'Effacer la session'}</button></div>`:''}</div>
- <div class="panel"><div class="row"><button id="csv"${solves.length?'':' disabled'}>Exporter en CSV</button><button id="csc"${solves.length?'':' disabled'}>Copier le CSV</button></div><p class="mut" id="csvm" role="status" style="margin:6px 0 0">Toutes les sessions, avec date, pénalité, mélange et temps par étape.</p></div>
+ <div class="panel"><div class="row"><button id="csv"${solves.length?'':' disabled'}>Exporter en CSV</button><button id="csc"${solves.length?'':' disabled'}>Copier le CSV</button><label>Importer csTimer <input type="file" id="cti" accept=".txt,.json" style="max-width:13em"></label></div><p class="mut" id="csvm" role="status" style="margin:6px 0 0">${C.msg?esc(C.msg):'Toutes les sessions, avec date, pénalité, mélange et temps par étape.'}</p></div>
  </div></div>`;
- C.clear=false;
+ C.clear=false;C.msg='';
  const $=i=>document.getElementById(i),tb=$('tb');
  paintT();stpPaint();
  $('nw').onclick=()=>{newScr();chrono()};
@@ -409,6 +417,7 @@ function chrono(){
  tb.onpointerdown=e=>{e.preventDefault();chronoDown()};tb.onpointerup=e=>{e.preventDefault();chronoUp()};tb.onpointercancel=()=>{if(C.phase==='hold'){clearTimeout(C.to);C.phase='idle';paintT()}};
  const cl=$('cl');if(cl)cl.onclick=()=>{if(C.clear){solves.filter(v=>(v.s||'')===SES.cur).forEach(v=>solvesDel.push(v.d));solves=solves.filter(v=>(v.s||'')!==SES.cur);saveS();C.clear=false;chrono()}else{C.clear=true;cl.textContent='Confirmer : tout effacer'}};
  $('csv').onclick=async()=>{const m=$('csvm');try{await csvExport();m.textContent='Fichier CSV préparé.'}catch(e){m.textContent='Téléchargement refusé. Utilise « Copier le CSV ».'}};
+ $('cti').onchange=async e=>{const f=e.target.files[0];if(!f)return;const m=$('csvm');try{const n=importCsTimer(await f.text());C.msg=n+' temps importés.';chrono()}catch(x){m.textContent='Fichier csTimer non reconnu.'}};
  $('csc').onclick=async()=>{const m=$('csvm');try{await navigator.clipboard.writeText(csvText());m.textContent='CSV copié. Colle-le dans un tableur.'}catch(e){m.textContent='Copie impossible dans ce navigateur.'}};
  main.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>solveDlg(L[+b.dataset.sv],+b.dataset.sv))}
 function solveDlg(v,i){if(!v)return;
@@ -461,7 +470,8 @@ function decProg(code){const m=String(code).replace(/\s+/g,'').match(/^AR1\.(\d+
  const st=[];for(let k=0;k<by.length;k++){let v=by.charCodeAt(k);if(v>242)throw new Error('Ce code n’est pas valide.');const t=[0,0,0,0,0];for(let j=4;j>=0;j--){t[j]=v%3;v=Math.floor(v/3)}st.push(...t)}
  return st.slice(0,DATA.length)}
 let syncAsk=false;
-function synchro(){syncAsk=false;
+function synchro(){synchro0();backupPanel()}
+function synchro0(){syncAsk=false;
  main.innerHTML=`<h2>Synchronisation</h2><div class="panel"><b>Entre tes appareils (automatique)</b><p class="mut">Saisis la même clé sur chaque appareil : ta progression, les séries du défi du jour et les temps du chrono se mettent à jour toutes seules. La clé sert de mot de passe : garde-la secrète et note-la quelque part, sans elle les données en ligne sont perdues.</p><input id="cskey" type="text" autocomplete="off" spellcheck="false" aria-label="Clé de synchronisation" placeholder="Clé de 32 caractères ou plus" value="${csKey}" style="width:100%;box-sizing:border-box"><div class="row"><button id="csgen">Générer une clé</button><button id="cson" class="main">Activer</button><button id="csoff">Désactiver</button></div><div id="cs-status" role="status">${csKey?csMsg:'Désactivée.'}</div></div>
  <h2>Lier avec Discord</h2><p>Ta progression est enregistrée dans ce navigateur, celle du bot dans un fichier à part. Un code te permet de copier l'une vers l'autre, dans les deux sens.</p>
  <div class="panel"><b>Du site vers le bot</b><p class="mut">Copie ce code, puis dans Discord tape <code>/synchro importer</code> et colle-le.</p><textarea id="mycode" readonly rows="3" aria-label="Mon code de synchronisation"></textarea><div class="row"><button id="cp" class="main">Copier mon code</button></div></div>
@@ -494,7 +504,7 @@ function csSolves(r){const del=new Set([...solvesDel,...(r.sd||[])]);solvesCl=Ma
 function csLog(r){const del=new Set([...tlDel,...(r.td||[])]);tlCl=Math.max(tlCl,r.tc||0);tlDel=[...del].filter(d=>d>Date.now()-15552e6);
  const m=new Map();T.log.forEach(e=>m.set(e.d,e));(r.tl||[]).forEach(a=>{if(!m.has(a[0]))m.set(a[0],{d:a[0],t:a[1],name:(PIDMAP.get(a[2])||{name:''}).name,k:a[2]})});
  T.log=[...m.values()].filter(e=>e.d>tlCl&&!del.has(e.d)).sort((x,y)=>x.d-y.d).slice(-1000);T.times=T.d?T.log.filter(e=>e.k===pid(T.d)):[];persistLog()}
-function csSes(r){(r.ss||[]).forEach(a=>{const b=SES.list.find(x=>x[0]===a[0]);if(!b)SES.list.push(a);else if(a[2]>b[2]){b[1]=a[1];b[2]=a[2];b[3]=a[3]}});if(!sesLive().some(x=>x[0]===SES.cur))SES.cur='';try{localStorage.setItem('cube-ses',JSON.stringify(SES))}catch(e){}}
+function csSes(r){for(const k in r.ob||{}){const a=r.ob[k],b=OBJ[k];if(!b||a[4]>b[4])OBJ[k]=a}try{localStorage.setItem('cube-obj',JSON.stringify(OBJ))}catch(e){}(r.ss||[]).forEach(a=>{const b=SES.list.find(x=>x[0]===a[0]);if(!b)SES.list.push(a);else if(a[2]>b[2]){b[1]=a[1];b[2]=a[2];b[3]=a[3]}});if(!sesLive().some(x=>x[0]===SES.cur))SES.cur='';try{localStorage.setItem('cube-ses',JSON.stringify(SES))}catch(e){}}
 function csPers(r){const mk=(loc,rem)=>{for(const k in rem||{}){const a=rem[k],b=loc[k];if(!b||a[a.length-1]>b[b.length-1])loc[k]=a}};
  mk(custom,r.cu);mk(notes,r.nt);mk(rev,r.rv);applyCustom();persistPers()}
 function csMerge(r){for(const d in r.done||{})for(const c in r.done[d])(defiDone[d]=defiDone[d]||{})[c]=1;for(const k in r.prog||{})prog[k]=Math.max(prog[k]||0,r.prog[k])}
@@ -503,7 +513,7 @@ async function csSync(){if(!csKey||csBusy)return;csBusy=true;csState='sync';csMs
   if(r&&r.t>csT){if(csDirty||!csT){csMerge(r);csSes(r);csSolves(r);csLog(r);csPers(r);push=true}else{prog=r.prog||{};defiDone=r.done||{};push=false}csSes(r);csSolves(r);csLog(r);csPers(r);csT=r.t;adopted=true;
    try{localStorage.setItem('cube-prog',JSON.stringify(prog));localStorage.setItem('cube-defi-done',JSON.stringify(defiDone))}catch(e){}}
   else if(!r)push=true;
-  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0,v.s||0,v.sp||0]),sd:solvesDel,sc:solvesCl,tl:T.log.map(e=>[e.d,e.t,e.k]),td:tlDel,tc:tlCl,cu:custom,nt:notes,rv:rev,ss:SES.list}});csT=t}
+  if(push){csDirty=false;const t=Math.max(Date.now(),csT+1);await csRpc('put_sync',{k:csKey,d:{t,prog,done:defiDone,sv:solves.map((v,i)=>[v.t,v.pen,v.d,i>=solves.length-300?(v.scr||0):0,v.m||0,v.s||0,v.sp||0]),sd:solvesDel,sc:solvesCl,tl:T.log.map(e=>[e.d,e.t,e.k]),td:tlDel,tc:tlCl,cu:custom,nt:notes,rv:rev,ss:SES.list,ob:OBJ}});csT=t}
   csStore();csState='ok';csMsg='Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'}
  catch(e){if(push)csDirty=true;csStore();csState='err';csMsg='Connexion impossible ('+e.message+'). Cette synchro marche dans le fichier HTML hébergé, pas dans la version publiée sur claude.ai.'}
  csBusy=false;csRefresh();
@@ -516,11 +526,11 @@ const catName=c=>(TABS.find(t=>t[0]===c)||[0,c])[1];
 const catOf=k=>String(k).split('|')[0];
 const dKey=t=>dayStr(new Date(t));
 function lineChart(title,days,series,unit){
- const W=640,H=220,l=42,r=12,t=14,b=28,vals=series.flatMap(s=>s.v).filter(x=>x!==null);
+ const lab=i=>/^\d{4}-/.test(days[i])?(d=>d.getDate()+'/'+(d.getMonth()+1))(new Date(days[i]+'T12:00')):days[i];const W=640,H=220,l=42,r=12,t=14,b=28,vals=series.flatMap(s=>s.v).filter(x=>x!==null);
  if(!vals.length)return `<p class="mut">${esc(title)} : pas encore de données sur ${days.length} jours.</p>`;
  const raw=Math.max(...vals)*1.1,mag=Math.pow(10,Math.floor(Math.log10(raw))),ymax=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw)||raw,n=days.length,X=i=>l+(n<2?0:i*(W-l-r)/(n-1)),Y=v=>t+(H-t-b)*(1-v/ymax);
  let g='';for(let k=0;k<=4;k++){const v=ymax*k/4,y=Y(v);g+=`<line x1="${l}" x2="${W-r}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${l-6}" y="${y+4}" text-anchor="end" style="fill:var(--mut);font-size:11px">${+v.toFixed(2)}</text>`}
- for(let i=0;i<n;i+=Math.max(1,Math.round(n/6))){const d=new Date(days[i]+'T12:00');g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" style="fill:var(--mut);font-size:11px">${d.getDate()}/${d.getMonth()+1}</text>`}
+ for(let i=0;i<n;i+=Math.max(1,Math.round(n/6))){g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" style="fill:var(--mut);font-size:11px">${lab(i)}</text>`}
  const cols=['var(--acc)','var(--wip)'];
  series.forEach((s,si)=>{let p='',pen=false,dots='';s.v.forEach((v,i)=>{if(v===null){pen=false;return}p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true;dots+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" style="fill:${cols[si]}"><title>${days[i]} : ${f2(v)} ${unit}</title></circle>`});g+=`<path d="${p}" style="fill:none;stroke:${cols[si]};stroke-width:2"/>${dots}`});
  const leg=series.length>1?`<div class="mut" style="font-size:.85rem">${series.map((s,i)=>`<span style="color:${cols[i]}">&#9632;</span> ${esc(s.name)}`).join('  ')}</div>`:'';
@@ -538,18 +548,19 @@ function stats(){
  const trainSeries=[{name:'Moyenne du jour',v:dayAvg(l,e=>e)}];
  const ch=solves.filter(v=>v.pen>=0),cd=days.map(dd=>{const x=ch.filter(v=>dKey(v.d)===dd).map(eff);return x.length?{m:x.reduce((p,q)=>p+q,0)/x.length,b:Math.min(...x)}:null});
  const chSeries=[{name:'Moyenne du jour',v:cd.map(x=>x&&x.m)},{name:'Meilleur du jour',v:cd.map(x=>x&&x.b)}];
- const all=solves.filter(v=>v.pen>=0).map(eff);let b5=null,b12=null;const byS={};solves.forEach(v=>(byS[v.s||'']=byS[v.s||'']||[]).push(v));
- Object.values(byS).forEach(L=>{for(let i=5;i<=L.length;i++){const x=avgN(5,i,L);if(isFinite(x)&&(b5===null||x<b5))b5=x}for(let i=12;i<=L.length;i++){const x=avgN(12,i,L);if(isFinite(x)&&(b12===null||x<b12))b12=x}});
+ const all=solves.filter(v=>v.pen>=0).map(eff);let b5=null,b12=null,b50=null,b100=null;const byS={};solves.forEach(v=>(byS[v.s||'']=byS[v.s||'']||[]).push(v));
+ Object.values(byS).forEach(L=>{for(let i=5;i<=L.length;i++){const x=avgN(5,i,L);if(isFinite(x)&&(b5===null||x<b5))b5=x}for(let i=12;i<=L.length;i++){const x=avgN(12,i,L);if(isFinite(x)&&(b12===null||x<b12))b12=x}for(let i=50;i<=L.length;i++){const x=avgN(50,i,L);if(isFinite(x)&&(b50===null||x<b50))b50=x}for(let i=100;i<=L.length;i++){const x=avgN(100,i,L);if(isFinite(x)&&(b100===null||x<b100))b100=x}});
  const stepBlocks=PRESETS.filter(p=>p[2].length>1).map(p=>{const L=solves.filter(v=>v.sp&&v.sp.length===p[2].length&&v.pen>=0);if(!L.length)return '';
   return `<p style="margin:6px 0"><b>${p[1]}</b> (${L.length} résolutions) : ${p[2].map((nm,k)=>`${nm} ${f2(L.reduce((s,v)=>s+v.sp[k]-(k?v.sp[k-1]:0),0)/L.length)}`).join(' · ')}</p>`}).join('');
  main.innerHTML=`<h2>Statistiques</h2><p>Tout est calculé à partir de tes essais d'entraînement (${log.length} enregistrés, les 1000 derniers) et de tes temps de chrono.</p>
- <div class="panel"><b>Records chrono</b><div class="stats">${stat('Meilleur temps',all.length?f2(Math.min(...all)):'-')}${stat('Meilleure moy. de 5',b5===null?'-':f2(b5))}${stat('Meilleure moy. de 12',b12===null?'-':f2(b12))}${stat('Résolutions',solves.length)}</div>${stepBlocks?`<div style="margin-top:8px"><span class="mut">Moyenne par étape</span>${stepBlocks}</div>`:''}</div>
+ <div class="panel"><b>Records chrono</b><div class="stats">${stat('Meilleur temps',all.length?f2(Math.min(...all)):'-')}${stat('Meilleure moy. de 5',b5===null?'-':f2(b5))}${stat('Meilleure moy. de 12',b12===null?'-':f2(b12))}${b50!==null?stat('Meilleure moy. de 50',f2(b50)):''}${b100!==null?stat('Meilleure moy. de 100',f2(b100)):''}${stat('Résolutions',solves.length)}</div>${stepBlocks?`<div style="margin-top:8px"><span class="mut">Moyenne par étape</span>${stepBlocks}</div>`:''}</div>
+ ${objHtml()}
  <div class="panel"><b>Par catégorie</b><div style="overflow-x:auto"><table class="stt"><thead><tr><th>Catégorie</th><th>Essais</th><th>Cas essayés</th><th>Meilleur</th><th>Moyenne des cas</th><th>Maîtrisés</th></tr></thead><tbody>${sumRows}</tbody></table></div></div>
  <div class="panel"><div class="tools"><label>Cas d'une catégorie <select id="stc" aria-label="Catégorie">${cats.map(c=>`<option value="${c}"${c===statCat?' selected':''}>${catName(c)}</option>`).join('')}</select></label></div>
  ${rows.length?`<p class="mut">Du plus lent au plus rapide (moyenne des 5 derniers essais). ${untried} cas jamais essayé${untried>1?'s':''}. Le mode « Points faibles » de l'entraînement les travaille en priorité.</p><div style="overflow-x:auto"><table class="stt"><thead><tr><th>Cas</th><th>Essais</th><th>Meilleur</th><th>Moyenne</th><th>Statut</th></tr></thead><tbody>${rows.slice(0,80).map(x=>`<tr><td><button data-si="${x.d.i}" class="lnk">${esc(x.d.name)}</button></td><td>${x.n}</td><td>${f2(x.best)}</td><td>${f2(x.avg)}</td><td>${STN[prog[pid(x.d)]||0]}</td></tr>`).join('')}</tbody></table></div>${rows.length>80?`<p class="mut">${rows.length-80} cas plus rapides non affichés.</p>`:''}`:`<p class="mut">Aucun essai dans cette catégorie. Lance des essais dans l'onglet Entraînement.</p>`}</div>
  <div class="panel">${lineChart('Entraînement : '+catName(statCat)+', moyenne par jour (30 jours)',days,trainSeries,'s')}</div>
  <div class="panel">${lineChart('Chrono : temps par jour (30 jours)',days,chSeries,'s')}</div>`;
- document.getElementById('stc').onchange=e=>{statCat=e.target.value;stats()};
+ document.getElementById('stc').onchange=e=>{statCat=e.target.value;stats()};objBind(stats);
  main.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>{const d=DATA[+b.dataset.si];open_(d.name,d.algs,d.view,caseOf(d.alg),d)})}
 /* --- quiz de reconnaissance --- */
 const QB=LS('cube-quiz-best',{});
@@ -563,7 +574,7 @@ function quizNext(){let p=DATA.filter(d=>d.cat===Q.cat&&(Q.scope==='all'||(Q.sco
 function quiz(){const d=Q.d,bk=Q.cat;
  if(!d||d.cat!==Q.cat)quizNext();
  const best=QB[Q.cat]||0,dd=Q.d,st=dd?(Q.auf?normalize(run(caseOf(dd.alg),parse(Q.auf))):caseOf(dd.alg)):null;
- main.innerHTML=`<h2>Quiz : reconnais le cas</h2><p>Un schéma s'affiche, choisis le bon nom. Le cas peut être tourné d'un quart de tour de U.</p>
+ main.innerHTML=`<h2>Quiz : reconnais le cas</h2><p>Un schéma s'affiche, choisis le bon nom. Le cas peut être tourné d'un quart de tour de U. Touches 1 à 4 pour répondre, N pour continuer.</p>
  <div class="tools"><select id="qc" aria-label="Catégorie">${DEFICATS.map(c=>`<option value="${c}"${c===Q.cat?' selected':''}>${catName(c)}</option>`).join('')}</select><select id="qs" aria-label="Cas proposés"><option value="all"${Q.scope==='all'?' selected':''}>Tous les cas</option><option value="1"${Q.scope==='1'?' selected':''}>Seulement « En cours »</option><option value="fav"${Q.scope==='fav'?' selected':''}>Seulement mes favoris</option></select></div>
  <p class="mut">Score : ${Q.score} / ${Q.tot}. Série en cours : ${Q.streak}. Meilleure série dans cette catégorie : ${best}.</p>
  ${dd?`<div class="panel center"><div class="big">${draw(st,dd.view)}</div><div class="row" role="group" aria-label="Réponses" style="flex-wrap:wrap;justify-content:center">${Q.opts.map((o,i)=>`<button data-qo="${i}"${Q.ans!==null?' disabled':''} aria-pressed="${Q.ans===i}" style="${Q.ans!==null&&o===dd?'outline:2px solid var(--ok)':''}">${esc(o.name)}</button>`).join('')}</div>
@@ -572,16 +583,128 @@ function quiz(){const d=Q.d,bk=Q.cat;
  document.getElementById('qs').onchange=e=>{Q.scope=e.target.value;Q.d=null;quiz()};
  main.querySelectorAll('[data-qo]').forEach(b=>b.onclick=()=>{if(Q.ans!==null)return;Q.ans=+b.dataset.qo;Q.tot++;if(Q.opts[Q.ans]===Q.d){Q.score++;Q.streak++;if(Q.streak>(QB[Q.cat]||0)){QB[Q.cat]=Q.streak;try{localStorage.setItem('cube-quiz-best',JSON.stringify(QB))}catch(e){}}}else Q.streak=0;quiz()});
  const qn=document.getElementById('qn');if(qn)qn.onclick=()=>{quizNext();quiz()}}
+/* --- fichiers à télécharger --- */
+async function dlFile(name,data,type){const blob=new Blob([data],{type});
+ try{const dl=window.claude&&claude.use&&await claude.use('downloads');if(dl){await dl.save({filename:name,data:blob});return}}catch(e){if(e&&e.code==='declined')throw e}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+/* --- thème --- */
+const THEMES=[['auto','Thème : auto'],['light','Thème : clair'],['dark','Thème : sombre']];
+let theme=(()=>{try{return localStorage.getItem('cube-theme')||'auto'}catch(e){return 'auto'}})();
+const applyTheme=()=>{if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme)};applyTheme();
+const themeLabel=()=>(THEMES.find(t=>t[0]===theme)||THEMES[0])[1];
+/* --- objectifs par catégorie --- */
+const OBJ=LS('cube-obj',{});
+const objSave=()=>{try{localStorage.setItem('cube-obj',JSON.stringify(OBJ))}catch(e){}cloudDirty()};
+function objHtml(){const rows=Object.keys(OBJ).filter(c=>OBJ[c][0]>0).map(c=>{const [tg,dl,base,st]=OBJ[c],now=done(c),t0=new Date(st+'T00:00').getTime(),t1=new Date(dl+'T23:59').getTime(),el=Math.min(1,Math.max(0,(Date.now()-t0)/Math.max(1,t1-t0))),exp=Math.round(base+(tg-base)*el),days=Math.ceil((t1-Date.now())/864e5),left=Math.max(0,tg-now),pct=Math.min(100,Math.round(now/tg*100));
+  const late=now<exp&&now<tg,msg=now>=tg?'Objectif atteint.':days<0?'Date dépassée : il manque '+left+' cas.':`${days} jour${days>1?'s':''} restant${days>1?'s':''}, soit environ ${(left/Math.max(1,days)*7).toFixed(1).replace('.0','')} cas par semaine.`;
+  return `<div style="margin:10px 0"><div><b>${catName(c)}</b> : ${now} / ${tg} maîtrisés avant le ${new Date(dl+'T12:00').toLocaleDateString('fr-FR')} <button data-od="${c}" class="lnk">Retirer</button></div><div style="background:var(--bg);border-radius:6px;height:10px;overflow:hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${tg}" aria-valuenow="${Math.min(now,tg)}"><div style="width:${pct}%;height:100%;background:${late?'var(--wip)':'var(--ok)'}"></div></div><div class="mut">${late?'<b style="color:var(--wip)">En retard</b> : il en faudrait déjà '+exp+'. ':now<tg?'Dans les temps. ':''}${msg}</div></div>`}).join('');
+ const d30=new Date(Date.now()+30*864e5);
+ return `<div class="panel"><b>Objectifs</b>${rows||'<p class="mut">Aucun objectif. Fixe-toi un nombre de cas à maîtriser avant une date.</p>'}<div class="row"><select id="oc" aria-label="Catégorie">${DEFICATS.map(c=>`<option value="${c}">${catName(c)}</option>`).join('')}</select><label>Maîtriser <input type="number" id="ot" min="1" max="600" value="${Math.min(count('pll'),21)}" style="width:5em"> cas</label><label>avant le <input type="date" id="od" value="${dayStr(d30)}"></label><button id="oadd" class="main">Ajouter</button></div></div>`}
+function objBind(rerender){const g=i=>document.getElementById(i);
+ g('oadd').onclick=()=>{const c=g('oc').value,tg=Math.max(1,Math.min(count(c),+g('ot').value||0)),dl=g('od').value;if(!dl)return;OBJ[c]=[tg,dl,done(c),dayStr(),Date.now()];objSave();rerender()};
+ main.querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{OBJ[b.dataset.od]=[0,'',0,'',Date.now()];objSave();rerender()})}
+/* --- séance du jour --- */
+const SD=LS('cube-seance',{});
+const S={q:[],i:0,on:false,t0:0,res:[],n:12,state:'idle',iv:0,ok:false};
+let autoNext=false;try{autoNext=localStorage.getItem('cube-autonext')==='1'}catch(e){}
+const shuf=a=>a.sort(()=>Math.random()-.5);
+function seanceBuild(n){const used=new Set(),pick=(l,k,why)=>shuf(l.filter(d=>!used.has(d))).slice(0,k).map(d=>(used.add(d),{d,why}));
+ const due=pick(DATA.filter(d=>(prog[pid(d)]||0)===2&&revDue(d)),Math.ceil(n/3),'Révision');
+ const wip=DATA.filter(d=>(prog[pid(d)]||0)===1&&!used.has(d)).map(d=>[d,caseAvg(pid(d))]).sort((a,b)=>(b[1]===null?99:b[1])-(a[1]===null?99:a[1]));
+ const weak=wip.slice(0,Math.ceil(n/3)).map(x=>(used.add(x[0]),{d:x[0],why:'Point faible'}));
+ let q=[...due,...weak,...pick(DATA.filter(d=>(prog[pid(d)]||0)===1),n-due.length-weak.length,'En cours')];
+ if(q.length<n)q=q.concat(pick(DATA.filter(isFav),n-q.length,'Favori'));
+ if(q.length<n)q=q.concat(pick(DATA.filter(d=>!(prog[pid(d)]||0)&&['f2l','oll','pll'].includes(d.cat)),n-q.length,'À découvrir'));
+ return shuf(q).map(x=>{const au=()=>['','U',"U'",'U2'][Math.random()*4|0];x.scr=(au()+' '+str(inv(parse(x.d.alg)))+' '+(x.d.cat==='f2l'?'':au())).trim();x.t=null;return x})}
+function seanceStart(){S.q=seanceBuild(S.n);S.i=0;S.res=[];S.on=false;S.state=S.q.length?'run':'idle';S.ok=!S.q.length;seance()}
+function seanceStop(){if(!S.on)return;clearInterval(S.iv);S.on=false;const t=(performance.now()-S.t0)/1000,it=S.q[S.i];it.t=t;
+ T.log.push({t,name:it.d.name,k:pid(it.d),d:Date.now()+Math.random()});saveLog();
+ const bk=[T.d,T.cat,T.last,T.mode,T.auto];T.d=it.d;T.cat=it.d.cat;T.last=t;T.mode=it.why==='Révision'?'rev':'all';T.auto=null;goalCheck();revCheck();
+ it.note=T.auto?(T.auto.demote?'repasse en « En cours »':'passe en « Maîtrisé »'):'';[T.d,T.cat,T.last,T.mode,T.auto]=bk;T.times=T.d?T.log.filter(e=>e.k===pid(T.d)):[];
+ if(autoNext&&S.i<S.q.length-1){S.i++}else it.fin=true;
+ if(S.i>=S.q.length-1&&S.q.every(x=>x.t!==null)){S.state='done';const k=dayStr();SD[k]=(SD[k]||0)+1;try{localStorage.setItem('cube-seance',JSON.stringify(SD))}catch(e){}}
+ seance()}
+function seanceToggle(){if(S.state!=='run')return;if(S.on)seanceStop();else{if(S.q[S.i].t!==null)return;S.on=true;S.t0=performance.now();const el=document.getElementById('tm2');clearInterval(S.iv);S.iv=setInterval(()=>{if(el)el.textContent=fmt((performance.now()-S.t0)/1000)},30)}}
+function seance(){const g=i=>document.getElementById(i);clearInterval(S.iv);
+ const today=SD[dayStr()]||0;
+ if(S.state==='idle'){main.innerHTML=`<h2>Séance du jour</h2><p>Une série de cas choisie pour toi : les cas maîtrisés à revoir, tes points faibles, puis ceux que tu apprends. Les temps comptent comme dans l'entraînement.</p><div class="panel"><div class="row"><label>Nombre de cas <select id="sn" aria-label="Nombre de cas">${[8,12,20].map(n=>`<option${n===S.n?' selected':''}>${n}</option>`).join('')}</select></label><button id="sgo" class="main">Lancer la séance</button></div>${S.ok?'<p class="mut">Aucun cas à travailler pour le moment. Passe des cas en « En cours » dans leur onglet.</p>':''}<p class="mut">Séances terminées aujourd'hui : ${today}.</p></div>`;
+  g('sn').onchange=e=>{S.n=+e.target.value};g('sgo').onclick=seanceStart;return}
+ if(S.state==='done'){const r=S.q.filter(x=>x.t!==null),avg=r.reduce((a,x)=>a+x.t,0)/Math.max(1,r.length);
+  main.innerHTML=`<h2>Séance terminée</h2><div class="panel"><div class="stats">${stat('Cas travaillés',r.length)}${stat('Temps moyen',f2(avg))}${stat('Meilleur',f2(Math.min(...r.map(x=>x.t))))}${stat('Séances aujourd\'hui',today)}</div><div style="overflow-x:auto"><table class="stt"><thead><tr><th>Cas</th><th>Type</th><th>Temps</th><th></th></tr></thead><tbody>${[...r].sort((a,b)=>b.t-a.t).map(x=>`<tr><td>${esc(x.d.name)}</td><td>${x.why}</td><td>${f2(x.t)}</td><td>${x.note?esc(x.note):''}</td></tr>`).join('')}</tbody></table></div><div class="row"><button id="sgo" class="main">Nouvelle séance</button></div></div>`;g('sgo').onclick=seanceStart;return}
+ const it=S.q[S.i],d=it.d,fin=it.t!==null;
+ main.innerHTML=`<h2>Séance du jour</h2><p class="mut">${S.i>0&&S.q[S.i-1].t!==null&&!fin?`Précédent : ${esc(S.q[S.i-1].d.name)}, ${f2(S.q[S.i-1].t)}. `:''}Cas ${S.i+1} sur ${S.q.length}. Espace : lancer et arrêter. N : suivant. S : solution. 1, 2, 3 : statut.</p><div class="panel center"><div><b>${esc(d.name)}</b> <span class="mut">(${catName(d.cat)} · ${it.why})</span></div><div class="mut">${esc(d.group)}</div><code style="font-size:1.05rem">${it.scr}</code><div class="big">${draw(normalize(run(solved(),parse(it.scr))),d.view)}</div><div class="timer" id="tm2" role="button" tabindex="0" aria-label="Chronomètre">${fin?fmt(it.t):'0.00 s'}</div>${it.note?`<p role="status" style="color:var(--ok)"><b>${esc(d.name)} ${esc(it.note)}.</b></p>`:''}<div class="row" role="group" aria-label="Statut du cas">${STN.map((t,i)=>`<button data-ts="${i}" aria-pressed="${(prog[pid(d)]||0)===i}">${t}</button>`).join('')}</div><div class="row"><button id="ssh">${S.show?'Masquer':'Voir'} la solution</button><button id="ssk">Passer</button><button id="snx" class="main"${fin||S.i<S.q.length-1?'':' disabled'}>${S.i<S.q.length-1?'Cas suivant':'Terminer'}</button></div>${S.show?`<p class="center"><code>${esc(d.algs[0])}</code></p>`:''}<div class="row"><label><input type="checkbox" id="sau"${autoNext?' checked':''}> Cas suivant automatique</label></div></div>`;
+ g('tm2').onpointerdown=e=>{e.preventDefault();seanceToggle()};
+ g('sau').onchange=e=>{autoNext=e.target.checked;try{localStorage.setItem('cube-autonext',autoNext?'1':'0')}catch(x){}e.target.blur()};
+ g('ssh').onclick=()=>{S.show=!S.show;seance()};
+ const adv=()=>{S.show=false;if(S.i<S.q.length-1){S.i++;seance()}else{S.state=S.q.some(x=>x.t!==null)?'done':'idle';if(S.state==='done'){const k=dayStr();SD[k]=(SD[k]||0)+1;try{localStorage.setItem('cube-seance',JSON.stringify(SD))}catch(e){}}seance()}};
+ g('ssk').onclick=()=>{if(S.on){clearInterval(S.iv);S.on=false}adv()};g('snx').onclick=adv;
+ main.querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{prog[pid(d)]=+b.dataset.ts;save();seance()})}
+/* --- sauvegarde complète --- */
+let bkPending=null;
+function backupPanel(){const m=document.createElement('div');m.className='panel';
+ m.innerHTML=`<b>Sauvegarde complète</b><p class="mut">Un fichier avec toute ta progression : cas, essais, notes, algorithmes perso, temps du chrono, sessions, objectifs. Garde-le en lieu sûr. L'importer remplace les données de cet appareil.</p><div class="row"><button id="bke">Exporter la sauvegarde</button><label>Importer un fichier <input type="file" id="bki" accept=".json,application/json" style="max-width:14em"></label></div><p class="mut" id="bkm" role="status"></p>`;
+ main.appendChild(m);const g=i=>document.getElementById(i),msg=t=>g('bkm').textContent=t;
+ g('bke').onclick=async()=>{try{const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^cube-/.test(k)&&k!=='cube-cs-key')data[k]=localStorage.getItem(k)}
+  await dlFile('sauvegarde-rubiks-'+dayStr()+'.json',JSON.stringify({app:'atelier-rubiks',v:1,date:new Date().toISOString(),data}),'application/json');msg('Sauvegarde préparée.')}catch(e){msg('Téléchargement refusé.')}};
+ g('bki').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='atelier-rubiks'||!j.data)throw 0;bkPending=j;
+  m.querySelector('#bkm').innerHTML=`Fichier du ${new Date(j.date).toLocaleDateString('fr-FR')} : ${Object.keys(j.data).length} blocs de données. <button id="bkok" class="main">Remplacer mes données</button>`;
+  g('bkok').onclick=()=>{try{Object.keys(j.data).filter(k=>/^cube-/.test(k)&&k!=='cube-cs-key').forEach(k=>localStorage.setItem(k,j.data[k]));localStorage.removeItem('cube-cs-t')}catch(x){}msg('Données importées, rechargement.');setTimeout(()=>location.reload(),500)}}catch(x){msg('Ce fichier n\'est pas une sauvegarde valide.')}}}
+/* --- import csTimer --- */
+function importCsTimer(text){const j=JSON.parse(text);let sd={};try{sd=JSON.parse((j.properties||{}).sessionData||'{}')}catch(e){}
+ const have=new Set(solves.map(v=>v.d));let n=0;
+ Object.keys(j).forEach(k=>{const m=/^session(\d+)$/.exec(k);if(!m||!Array.isArray(j[k])||!j[k].length)return;const id='ct'+m[1],nm=((sd[m[1]]||{}).name)||'csTimer '+m[1];
+  let s=SES.list.find(x=>x[0]===id);if(!s){SES.list.push([id,String(nm).slice(0,30),Date.now(),0])}else if(s[3]){s[3]=0;s[2]=Date.now()}
+  j[k].forEach((e,i)=>{const p=e[0][0],ms=e[0][1],ts=(e[3]||0)*1000||Date.now()-1e5+i;if(!(ms>=0)||have.has(ts))return;have.add(ts);const v={t:ms/1000,pen:p<0?-1:p/1000,d:ts,s:id};if(e[1])v.scr=e[1];solves.push(v);n++})});
+ solves.sort((a,b)=>a.d-b.d);saveS();sesSave();return n}
+/* --- comparer ses algorithmes --- */
+const CMP=LS('cube-cmp',{});
+const cmpSave=()=>{try{localStorage.setItem('cube-cmp',JSON.stringify(CMP))}catch(e){}};
+/* --- duel --- */
+let DU=LS('cube-duel',null),duelIv=0;const DS={on:false,t0:0,opp:null,msg:'',iv:0,hb:0};
+const duKey=(c,r)=>'duel-'+c+'-'+r+'-'+'x'.repeat(26);
+function genScrSeed(seed){const r=mulberry(hash32(seed)),o=[];let last='';while(o.length<20){const f=FACES6[r()*6|0];if(last&&AX6[f]===AX6[last])continue;last=f;o.push(f+['',"'",'2'][r()*3|0])}return o.join(' ')}
+const duSave=()=>{try{localStorage.setItem('cube-duel',JSON.stringify(DU))}catch(e){}};
+async function duPost(){if(!DU)return;try{await csRpc('put_sync',{k:duKey(DU.code,DU.role),d:{t:Date.now(),name:DU.name,res:DU.res}});DS.hb=Date.now()}catch(e){DS.msg='Connexion impossible : le duel demande le site hébergé et la synchronisation.'}}
+async function duPoll(){if(!DU||cur()!=='duel')return;try{const r=await csRpc('get_sync',{k:duKey(DU.code,DU.role==='H'?'G':'H')});DS.opp=r&&r.res?r:null;DS.msg=''}catch(e){DS.msg='Connexion impossible : le duel demande le site hébergé et la synchronisation.'}
+ if(Date.now()-DS.hb>10000)await duPost();if(!DS.on&&cur()==='duel'&&DU)duelRefresh()}
+function duelRefresh(){const e=document.getElementById('dtab');if(e)e.innerHTML=duTable();const s=document.getElementById('dst');if(s)s.textContent=duStatus()}
+const duStatus=()=>DS.msg||(DS.opp&&Date.now()-DS.opp.t<35000?`${DS.opp.name} est connecté.`:DS.opp?`${DS.opp.name} n'est plus actif.`:'En attente de l\'adversaire…');
+function duTable(){const mine=DU.res||{},opp=(DS.opp&&DS.opp.res)||{},rounds=Math.max(DU.round,...Object.keys(mine).map(Number),...Object.keys(opp).map(Number));let w=0,l=0,rows='';
+ for(let n=1;n<=rounds;n++){const a=mine[n],b=opp[n];let r='';if(a&&b){if(a[0]<b[0]){w++;r='Gagné'}else if(a[0]>b[0]){l++;r='Perdu'}else r='Égalité'}else if(a)r='En attente';rows+=`<tr><td>${n}</td><td>${a?f2(a[0]):'-'}</td><td>${b?f2(b[0]):'-'}</td><td>${r}</td></tr>`}
+ return `<p><b>${esc(DU.name)}</b> ${w} - ${l} <b>${esc(DS.opp?DS.opp.name:'Adversaire')}</b></p><div style="overflow-x:auto"><table class="stt"><thead><tr><th>Manche</th><th>Toi</th><th>Adversaire</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`}
+function duel(){const g=i=>document.getElementById(i);clearInterval(duelIv);
+ if(!DU){main.innerHTML=`<h2>Duel</h2><p>Affronte un ami : vous avez le même mélange, chacun chronomètre sa résolution, et les temps s'affichent des deux côtés. Il faut la synchronisation (site hébergé).</p><div class="panel"><div class="row"><input id="dn" maxlength="16" placeholder="Ton prénom" aria-label="Ton prénom" style="width:12em"></div><div class="row"><button id="dnew" class="main">Créer un duel</button></div><div class="row"><input id="dc" maxlength="6" placeholder="Code" aria-label="Code du duel" style="width:8em;text-transform:uppercase"><button id="djoin">Rejoindre</button></div><p class="mut" id="dm" role="status"></p></div>`;
+  const go=role=>{const name=g('dn').value.trim().slice(0,16);if(!name){g('dm').textContent='Entre ton prénom.';return}let code;if(role==='H'){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';code=Array.from({length:6},()=>A[Math.random()*A.length|0]).join('')}else{code=g('dc').value.trim().toUpperCase();if(!/^[A-Z2-9]{6}$/.test(code)){g('dm').textContent='Le code a 6 caractères.';return}}
+   DU={code,role,name,round:1,res:{}};DS.opp=null;DS.msg='';duSave();duPost().then(()=>duel())};
+  g('dnew').onclick=()=>go('H');g('djoin').onclick=()=>go('G');return}
+ const scr=genScrSeed(DU.code+'|'+DU.round),mine=DU.res[DU.round];
+ main.innerHTML=`<h2>Duel</h2><div class="panel"><div class="row"><span>Code : <b style="font-family:monospace;font-size:1.2rem;letter-spacing:.1em">${DU.code}</b></span><button id="dcp">Copier</button><button id="dq">Quitter</button></div><p class="mut" id="dst" role="status">${esc(duStatus())}</p><p class="mut" style="margin:0">Ton ami ouvre l'onglet Duel, entre ce code et clique sur Rejoindre.</p></div>
+ <div class="panel center"><b>Manche ${DU.round}</b><div class="scr">${scr}</div><div class="net">${net(run(solved(),parse(scr)))}</div><div class="timer" id="dtm" role="button" tabindex="0" aria-label="Chronomètre">${mine?fmt(mine[0]):'0.00 s'}</div><div class="row"><button id="dnx" class="main"${mine?'':' disabled'}>Manche suivante</button></div><p class="mut">Espace ou toucher le chrono pour lancer et arrêter.</p></div><div class="panel" id="dtab">${duTable()}</div>`;
+ g('dcp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(DU.code).catch(()=>{})};
+ g('dq').onclick=()=>{DU=null;DS.opp=null;try{localStorage.removeItem('cube-duel')}catch(e){}duel()};
+ g('dnx').onclick=()=>{DU.round++;duSave();duel()};
+ g('dtm').onpointerdown=e=>{e.preventDefault();duToggle()};
+ duelIv=setInterval(duPoll,3000);duPoll()}
+function duToggle(){if(!DU||cur()!=='duel')return;const el=document.getElementById('dtm');
+ if(DS.on){clearInterval(DS.iv);DS.on=false;const t=(performance.now()-DS.t0)/1000;DU.res[DU.round]=[+t.toFixed(3),0];duSave();duPost().then(duPoll);duel();return}
+ if(DU.res[DU.round])return;DS.on=true;DS.t0=performance.now();DS.iv=setInterval(()=>{if(el)el.textContent=fmt((performance.now()-DS.t0)/1000)},30)}
+/* --- raccourcis clavier --- */
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||dlg.open||e.target!==document.body)return;const h=cur(),k=e.key,c=s=>{const b=document.querySelector(s);if(b&&!b.disabled){e.preventDefault();b.click();return true}};
+ if(h==='entrainement'&&!T.on){if(k==='n'||k==='Enter')c('#nx');else if(k==='s')c('#sh');else if(/^[123]$/.test(k))c(`[data-ts="${k-1}"]`)}
+ else if(h==='seance'&&!S.on){if(k==='n'||k==='Enter')c('#snx');else if(k==='s')c('#ssh');else if(/^[123]$/.test(k))c(`[data-ts="${k-1}"]`)}
+ else if(h==='quiz'){if(k==='n'||k==='Enter')c('#qn');else if(/^[1-4]$/.test(k))c(`[data-qo="${k-1}"]`)}});
+addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||dlg.open||inField(e.target))return;const h=cur();if(h==='seance'){e.preventDefault();seanceToggle()}else if(h==='duel'){e.preventDefault();duToggle()}});
 const cur=()=>TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
-function route(){const h=cur();resetChrono();if(T.on){clearInterval(tick);T.on=false}if(dlg.open)dlg.close();query='';
- document.getElementById('nav').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===h}">${n}</button>`).join('');
- if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='defi')defi();else if(h==='stats')stats();else if(h==='quiz')quiz();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
-document.getElementById('nav').onclick=e=>{const k=e.target.dataset.t;if(k){location.hash=k}};
+function route(){const h=cur();resetChrono();clearInterval(duelIv);clearInterval(S.iv);S.on=false;if(DS.on){clearInterval(DS.iv);DS.on=false}if(T.on){clearInterval(tick);T.on=false}if(dlg.open)dlg.close();query='';
+ document.getElementById('nav').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===h}">${n}</button>`).join('')+`<button data-th="1">${themeLabel()}</button>`;
+ if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='defi')defi();else if(h==='stats')stats();else if(h==='seance')seance();else if(h==='duel')duel();else if(h==='quiz')quiz();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
+document.getElementById('nav').onclick=e=>{const k=e.target.dataset.t;if(k){location.hash=k}else if(e.target.dataset.th){theme=THEMES[(THEMES.findIndex(t=>t[0]===theme)+1)%3][0];try{localStorage.setItem('cube-theme',theme)}catch(x){}applyTheme();e.target.textContent=themeLabel()}};
 main.onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.z){zset=b.dataset.z;query='';pageList('zbll')}
  else if(b.dataset.g!==undefined){const c=cur(),gs=groupsOf(c);gsel[c]=b.dataset.g==='*'?'*':gs[+b.dataset.g];query='';pageList(c)}
  else if(b.dataset.i){const d=DATA[+b.dataset.i];open_(d.name,d.algs,d.view,caseOf(d.alg),d)}
  else if(b.dataset.n)open_('Mouvement '+b.dataset.n,b.dataset.n+' '+b.dataset.n+"' "+b.dataset.n+'2','full',solved())};
 document.getElementById('logo').innerHTML=['U','F','R','L','U','D','F','B','U'].map(f=>`<i style="background:${COL[f]}"></i>`).join('');
+try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&document.querySelector('meta[name="cube-pwa"]'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 addEventListener('hashchange',route);route();
 </script>
