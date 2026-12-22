@@ -138,7 +138,10 @@ const persistPers=()=>{try{localStorage.setItem('cube-custom',JSON.stringify(cus
 const persSave=()=>{persistPers();cloudDirty()};
 DATA.forEach(d=>d.base=d.algs.slice());
 const PIDMAP=new Map(DATA.map(d=>[pid(d),d]));
-function applyCustom(){DATA.forEach(d=>{const c=custom[pid(d)],m=c&&c[0];d.mine=m||'';d.algs=m?[m,...d.base]:d.base.slice()})}
+let algPref='classic';try{algPref=localStorage.getItem('cube-algpref')==='short'?'short':'classic'}catch(e){}
+const algLen=a=>String(a).split(/\s+/).filter(t=>t&&!/^[xyz]/.test(t)).length;
+const algOrder=d=>algPref==='short'?d.base.map((a,i)=>[a,i]).sort((x,y)=>algLen(x[0])-algLen(y[0])||x[1]-y[1]).map(x=>x[0]):d.base.slice();
+function applyCustom(){DATA.forEach(d=>{const c=custom[pid(d)],m=c&&c[0];d.mine=m||'';const b=algOrder(d);d.algs=m?[m,...b]:b})}
 applyCustom();
 const isFav=d=>!!(notes[pid(d)]&&notes[pid(d)][1]),noteOf=d=>(notes[pid(d)]||['',0])[0];
 const setNote=(d,text,fav)=>{notes[pid(d)]=[text,fav?1:0,Date.now()];persSave()};
@@ -699,9 +702,9 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||dlg.open||e.ta
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||dlg.open||inField(e.target))return;const h=cur();if(h==='seance'){e.preventDefault();seanceToggle()}else if(h==='duel'){e.preventDefault();duToggle()}});
 const cur=()=>TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'accueil';
 function route(){const h=cur();resetChrono();clearInterval(duelIv);clearInterval(S.iv);S.on=false;if(DS.on){clearInterval(DS.iv);DS.on=false}if(T.on){clearInterval(tick);T.on=false}if(dlg.open)dlg.close();query='';
- document.getElementById('nav').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===h}">${n}</button>`).join('')+`<button data-th="1">${themeLabel()}</button>`;
+ document.getElementById('nav').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===h}">${n}</button>`).join('')+`<button data-ap="1" title="Algorithme affiché en premier pour chaque cas">${algPref==='short'?'Algos : courts':'Algos : classiques'}</button><button data-th="1">${themeLabel()}</button>`;
  if(h==='accueil')home_();else if(h==='notation')notation();else if(h==='debutant')debutant();else if(h==='chrono')chrono();else if(h==='synchro')synchro();else if(h==='defi')defi();else if(h==='stats')stats();else if(h==='seance')seance();else if(h==='duel')duel();else if(h==='quiz')quiz();else if(h==='entrainement'){if(!T.d)next();train()}else pageList(h)}
-document.getElementById('nav').onclick=e=>{const k=e.target.dataset.t;if(k){location.hash=k}else if(e.target.dataset.th){theme=THEMES[(THEMES.findIndex(t=>t[0]===theme)+1)%3][0];try{localStorage.setItem('cube-theme',theme)}catch(x){}applyTheme();e.target.textContent=themeLabel()}};
+document.getElementById('nav').onclick=e=>{const k=e.target.dataset.t;if(k){location.hash=k}else if(e.target.dataset.ap){algPref=algPref==='short'?'classic':'short';try{localStorage.setItem('cube-algpref',algPref)}catch(x){}applyCustom();route()}else if(e.target.dataset.th){theme=THEMES[(THEMES.findIndex(t=>t[0]===theme)+1)%3][0];try{localStorage.setItem('cube-theme',theme)}catch(x){}applyTheme();e.target.textContent=themeLabel()}};
 main.onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.z){zset=b.dataset.z;query='';pageList('zbll')}
  else if(b.dataset.g!==undefined){const c=cur(),gs=groupsOf(c);gsel[c]=b.dataset.g==='*'?'*':gs[+b.dataset.g];query='';pageList(c)}
