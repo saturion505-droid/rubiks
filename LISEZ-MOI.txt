@@ -1,0 +1,6 @@
+Atelier Rubik's 3x3 - version installable hors ligne
+
+1. Mets ces 4 fichiers (index.html, sw.js, manifest.webmanifest, icon.svg) dans le MEME dossier de ton hebergement (Netlify, Cloudflare Pages, GitHub Pages...). Le site doit etre en https.
+2. Ouvre le site une fois en ligne : il se met en cache.
+3. Sur telephone : menu du navigateur > "Ajouter a l'ecran d'accueil" / "Installer l'application". Il fonctionne ensuite sans connexion.
+Quand tu mets a jour index.html, change aussi la valeur V dans sw.js (ex. rubiks-v2) pour forcer le rafraichissement.
